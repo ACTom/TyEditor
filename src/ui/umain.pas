@@ -8,12 +8,12 @@ uses
   Classes, SysUtils, StrUtils, Math, Types, Forms, Controls, Graphics, fpjson, jsonparser,
   Dialogs, Menus, StdCtrls, ExtCtrls, LCLType, LCLIntf, Clipbrd, LCLTranslator, Printers, PrintersDlgs,
   {$IFDEF LCLCocoa}CocoaConfig,{$ENDIF}
-  tyControls.Controller, tyControls.Types, tyControls.Form, tyControls.BuiltinThemes,
+  tyControls.Controller, tyControls.Form, tyControls.BuiltinThemes,
   tyControls.PageControl, tyControls.TabSheet, tyControls.StatusBar,
   tyControls.Menu, tyControls.Panel, tyControls.ListBox, tyControls.TyLabel,
   tyControls.Dialogs,
   ATSynEdit, ATSynEdit_Carets, ATSynEdit_Commands, ATSynEdit_Globals,
-  ATSynEdit_Keymap, ATSynEdit_Bookmarks, ATSynEdit_Adapter_EControl, ATStringProc, atscrollbar,
+  ATSynEdit_Keymap, ATSynEdit_Bookmarks, ATSynEdit_Adapter_EControl, ATStringProc,
   ec_SyntAnal,
   uutils, usettings, uencoding, ulanguage, umacro, ueditortab, usession,
   ufind, ufindfilesdlg, utranslation, usettingsdlg, ushortcutsdlg, ucolorscheme,
@@ -218,7 +218,7 @@ type
     procedure DoDropFiles(Sender: TObject; const FileNames: array of string);
 
     procedure DoEditorCmd(ACommand: Integer);
-    procedure ToggleComment(AAdd: Boolean);
+    procedure ToggleComment(AToggle: Boolean);
     procedure GoToMatchingBracket;
     procedure ToggleBookmark;
     procedure NextBookmark(ANext: Boolean);
@@ -258,7 +258,6 @@ type
     procedure ToggleFullScreen;
     procedure ApplySettingsToAll;
     procedure ApplyEditorTheme(AEditor: TATSynEdit);
-    procedure ApplyScrollbarTheme(ADark: Boolean);
 
     procedure MacroRecord;
     procedure MacroPlay;
@@ -463,6 +462,8 @@ begin
     WindowState := wsMaximized;
 
   TyRegisterBuiltinThemes;
+  TyDefaultController.StyleOverride :=
+    'TyStatusBar, TyScrollBar, TyScrollThumb { border-radius: 0; }';
   TyDefaultController.ThemeName := FSettings.Theme;
   if FSettings.Theme = '' then
     TyDefaultController.ThemeName := 'default';
@@ -489,6 +490,8 @@ begin
 
   FPages := TTyPageControl.Create(Self);
   FPages.Name := 'Pages';
+  // The page frame paints over the ends of the editor scrollbars.
+  FPages.StyleOverride := 'border-radius: 0;';
   FPages.Parent := FSurface;
   FPages.Align := alClient;
   FPages.TabsClosable := True;
@@ -654,6 +657,7 @@ var
 begin
   FBottomHost := TTyPanel.Create(Self);
   FBottomHost.Name := 'BottomHost';
+  FBottomHost.StyleOverride := 'border-radius: 0;';
   FBottomHost.Parent := FSurface;
   FBottomHost.Align := alBottom;
   FBottomHost.Height := 32;
@@ -2985,21 +2989,27 @@ begin
   end;
 end;
 
-procedure TMainForm.ToggleComment(AAdd: Boolean);
+procedure TMainForm.ToggleComment(AToggle: Boolean);
 var
   Tab: TEditorTab;
   Ed: TATSynEdit;
-  Prefix: string;
-  X1, Y1, X2, Y2: Integer;
-  Sel: Boolean;
-  i, N: Integer;
-  Line, Indent: string;
+  Prefix, Line: UnicodeString;
+  AddPrefix: Boolean;
+  Y1, Y2, i, N: Integer;
   LexName: string;
+
+  function PrefixPos(const S: UnicodeString): Integer;
+  begin
+    Result := 1;
+    while (Result <= Length(S)) and (S[Result] in [' ', #9]) do
+      Inc(Result);
+  end;
+
 begin
   Tab := ActiveTab;
   if Tab = nil then Exit;
   Ed := Tab.Editor;
-  if Ed.Carets.Count = 0 then Exit;
+  if Ed.ModeReadOnly or (Ed.Carets.Count = 0) then Exit;
   LexName := '';
   Prefix := '';
   if (Tab.Adapter <> nil) and (Tab.Adapter.Lexer <> nil) then
@@ -3023,37 +3033,41 @@ begin
       Prefix := '//';
   end;
 
-  Ed.Carets[0].GetRange(X1, Y1, X2, Y2, Sel);
-  if not Sel then
-  begin
-    X1 := 0; Y1 := Ed.Carets[0].PosY;
-    X2 := 0; Y2 := Y1;
-  end;
-  if Y1 > Y2 then
-  begin
-    i := Y1; Y1 := Y2; Y2 := i;
-  end;
+  Ed.Carets[0].GetSelLines(Y1, Y2, True);
+
+  { Toggle the whole block together so two toggles restore mixed comments. }
+  AddPrefix := False;
+  if AToggle then
+    for i := Y1 to Y2 do
+    begin
+      Line := Ed.Strings.Lines[i];
+      if Copy(Line, PrefixPos(Line), Length(Prefix)) <> Prefix then
+      begin
+        AddPrefix := True;
+        Break;
+      end;
+    end;
+
   Ed.BeginUpdate;
+  Ed.Strings.BeginUndoGroup;
   try
     for i := Y1 to Y2 do
     begin
       Line := Ed.Strings.Lines[i];
-      Indent := Line;
-      N := 0;
-      while (N < Length(Line)) and ((Line[N + 1] = ' ') or (Line[N + 1] = #9)) do Inc(N);
-      if AAdd then
-        Ed.Strings.Lines[i] := Copy(Line, 1, N) + Prefix + Copy(Line, N + 1, MaxInt)
+      N := PrefixPos(Line);
+      if AddPrefix then
+        Insert(Prefix, Line, N)
+      else if Copy(Line, N, Length(Prefix)) = Prefix then
+        Delete(Line, N, Length(Prefix))
       else
-      begin
-        if Copy(Line, N + 1, Length(Prefix)) = Prefix then
-          Ed.Strings.Lines[i] := Copy(Line, 1, N) + Copy(Line, N + 1 + Length(Prefix), MaxInt);
-      end;
+        Continue;
+      Ed.Strings.Lines[i] := Line;
     end;
   finally
+    Ed.Strings.EndUndoGroup;
     Ed.EndUpdate;
   end;
-  Ed.Modified := True;
-  UpdateStatus;
+  Ed.DoEventChange(Y1);
 end;
 
 procedure TMainForm.ToggleBookmark;
@@ -3557,85 +3571,7 @@ procedure TMainForm.ApplyEditorTheme(AEditor: TATSynEdit);
 begin
   if AEditor = nil then Exit;
   ApplyPalette(AEditor, CurrentPalette);
-  ApplyScrollbarTheme(TyDefaultController.Mode = 'dark');
   AEditor.Invalidate;
-end;
-
-procedure TMainForm.ApplyScrollbarTheme(ADark: Boolean);
-var
-  Track, Thumb, ThumbHover, ThumbActive: TTyStyleSet;
-
-  function FillColor(const S: TTyStyleSet; ADefault: TColor): TColor;
-  begin
-    if (tpBackground in S.Present) and (S.Background.Kind = tfkSolid) then
-      Result := TyColorToLCL(S.Background.Color)
-    else
-      Result := ADefault;
-  end;
-
-  function LineColor(const S: TTyStyleSet; ADefault: TColor): TColor;
-  begin
-    if (tpBorderColor in S.Present) and (S.BorderWidth > 0) then
-      Result := TyColorToLCL(S.BorderColor)
-    else
-      Result := ADefault;
-  end;
-
-  function FallbackThumb(ADefault: TColor): TColor;
-  begin
-    if tpTextColor in Thumb.Present then
-      Result := TyColorToLCL(Thumb.TextColor)
-    else
-      Result := ADefault;
-  end;
-
-begin
-  ATScrollbarTheme.ArrowStyleV := asaArrowsHidden;
-  ATScrollbarTheme.ArrowStyleH := asaArrowsHidden;
-
-  Track := TyDefaultController.Model.ResolveStyle('TyScrollBar', '', []);
-  Thumb := TyDefaultController.Model.ResolveStyle('TyScrollThumb', '', []);
-  ThumbHover := TyDefaultController.Model.ResolveStyle('TyScrollThumb', '', [tysHover]);
-  ThumbActive := TyDefaultController.Model.ResolveStyle('TyScrollThumb', '', [tysActive]);
-
-  if ADark then
-  begin
-    ATScrollbarTheme.ColorBG := FillColor(Track, $00202020);
-    ATScrollbarTheme.ColorBorder := LineColor(Track, $00303030);
-    ATScrollbarTheme.ColorThumbBorder := LineColor(Thumb, $00383838);
-    ATScrollbarTheme.ColorThumbFill := FillColor(Thumb, FallbackThumb($004A4A4A));
-    ATScrollbarTheme.ColorThumbFillOver := FillColor(ThumbHover, $00606060);
-    ATScrollbarTheme.ColorThumbFillPressed := FillColor(ThumbActive, $00787878);
-    ATScrollbarTheme.ColorThumbDecor := $00606060;
-    ATScrollbarTheme.ColorThumbDecor2 := $00808080;
-    ATScrollbarTheme.ColorArrowBorder := $00303030;
-    ATScrollbarTheme.ColorArrowFill := $00202020;
-    ATScrollbarTheme.ColorArrowFillOver := $00303030;
-    ATScrollbarTheme.ColorArrowFillPressed := $00404040;
-    ATScrollbarTheme.ColorArrowSign := $00A0A0A0;
-    ATScrollbarTheme.ColorArrowSignOver := $00D0D0D0;
-    ATScrollbarTheme.ColorArrowSignPressed := $00FFFFFF;
-    ATScrollbarTheme.ColorScrolled := $002A2A2A;
-  end
-  else
-  begin
-    ATScrollbarTheme.ColorBG := FillColor(Track, clWhite);
-    ATScrollbarTheme.ColorBorder := LineColor(Track, $00E0E0E0);
-    ATScrollbarTheme.ColorThumbBorder := LineColor(Thumb, $00D0D0D0);
-    ATScrollbarTheme.ColorThumbFill := FillColor(Thumb, FallbackThumb($00C0C0C0));
-    ATScrollbarTheme.ColorThumbFillOver := FillColor(ThumbHover, $00A8A8A8);
-    ATScrollbarTheme.ColorThumbFillPressed := FillColor(ThumbActive, $00909090);
-    ATScrollbarTheme.ColorThumbDecor := $00A0A0A0;
-    ATScrollbarTheme.ColorThumbDecor2 := $00808080;
-    ATScrollbarTheme.ColorArrowBorder := $00E0E0E0;
-    ATScrollbarTheme.ColorArrowFill := $00F0F0F0;
-    ATScrollbarTheme.ColorArrowFillOver := $00E0E0E0;
-    ATScrollbarTheme.ColorArrowFillPressed := $00D0D0D0;
-    ATScrollbarTheme.ColorArrowSign := $00606060;
-    ATScrollbarTheme.ColorArrowSignOver := $00404040;
-    ATScrollbarTheme.ColorArrowSignPressed := $00202020;
-    ATScrollbarTheme.ColorScrolled := $00F5F5F5;
-  end;
 end;
 
 procedure TMainForm.MacroRecord;

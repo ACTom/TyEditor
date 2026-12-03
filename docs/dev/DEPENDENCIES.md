@@ -10,18 +10,19 @@ used for the current verification; newer compatible releases may work.
 | Lazarus / `lazbuild` | 4.8+ | Must provide the LCL widgetset used by the target |
 | FPC | 3.2.3 | `ppcx64` and, for cross builds, the matching cross compiler |
 | TyControls | 3.99.x | Source checkout, added to the project search path |
-| ATSynEdit | 2.28 | Lazarus package `atsynedit_package` |
+| ATSynEdit | 2.29 | `atsynedit_package` with `ATSynEdit_Scrollbar` (verified at `acc9b1a`) |
 | ATSynEdit_Ex | 2.2.2 | Lazarus package `atsynedit_ex_package` |
 | EControl | 2.3.1 | Lazarus package `econtrol_package` |
-| ATFlatControls | 2.3.1 | Lazarus package `atflatcontrols_package` |
+| ATFlatControls | 2.3.1 | Required by the upstream ATSynEdit package |
 | EncConv | 1.1 | Lazarus package `encconv_package` |
 | PascalScript | Lazarus component | Embedded PascalScript plugin runtime |
 | Python | 3.x | Version generation and process-runtime test fixtures |
 | Qt6 | 6.x | Linux desktop build only |
 
 The project file declares `LCL`, `tycontrols`, `atsynedit_package`,
-`atsynedit_ex_package`, `econtrol_package`, `encconv_package` and
-`pascalscript`.
+`atsynedit_ex_package`, `econtrol_package`, `encconv_package`, `Printer4Lazarus`
+and `pascalscript`. The editor and document map use TyControls scrollbars via
+ATSynEdit's `ScrollbarImplVert` and `ScrollbarImplHorz` properties.
 
 ## Environment variables
 

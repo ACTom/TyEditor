@@ -72,6 +72,16 @@ implementation
 uses
   Dialogs;
 
+{$IFDEF LCLCocoa}
+function IsApplicationCommand(const AID: string): Boolean;
+begin
+  { Cocoa copies the application menu and cannot update its shortcuts live. }
+  Result := (AID = ShortcutCommandID(mcAbout)) or
+    (AID = ShortcutCommandID(mcPreferences)) or
+    (AID = ShortcutCommandID(mcKeyboardShortcuts));
+end;
+{$ENDIF}
+
 function MenuGroupText(const ACaption: string): string;
 begin
   Result := StringReplace(ACaption, '&', '', [rfReplaceAll]);
@@ -151,15 +161,7 @@ begin
     if ID <> '' then
     begin
       {$IFDEF LCLCocoa}
-      { These live in the native application menu and are not synchronised by
-        Cocoa when a user changes a menu shortcut. }
-      if (ID = ShortcutCommandID(mcPreferences)) or
-         (ID = ShortcutCommandID(mcKeyboardShortcuts)) then
-      begin
-        for i := 0 to AItem.Count - 1 do
-          AddMenuItems(AItem.Items[i], AGroup);
-        Exit;
-      end;
+      if IsApplicationCommand(ID) then Exit;
       {$ENDIF}
       if FSeen.IndexOf(ID) < 0 then
       begin
@@ -442,6 +444,14 @@ begin
       Exit;
     end;
     NewShortcut := ShortCut(Key, Mods);
+    {$IFDEF LCLCocoa}
+    if IsNativeAppShortcut(NewShortcut) then
+    begin
+      ShowMessage(Tr('This shortcut is reserved by the application menu.'));
+      Key := 0;
+      Exit;
+    end;
+    {$ENDIF}
   end;
 
   Conflicts := FManager.Conflicts(Cmd, NewShortcut);
@@ -449,8 +459,7 @@ begin
   begin
     {$IFDEF LCLCocoa}
     for i := 0 to High(Conflicts) do
-      if (Conflicts[i].ID = ShortcutCommandID(mcPreferences)) or
-         (Conflicts[i].ID = ShortcutCommandID(mcKeyboardShortcuts)) then
+      if IsApplicationCommand(Conflicts[i].ID) then
       begin
         ShowMessage(Tr('This shortcut is reserved by the application menu.'));
         Key := 0;

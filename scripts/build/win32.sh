@@ -33,7 +33,6 @@ if [ -n "$FPC_CMD" ] && [ -x "$FPC_CMD" ]; then
       "$CCR_DIR/atsynedit/atsynedit" \
       "$CCR_DIR/atsynedit_ex/atsynedit_ex" \
       "$CCR_DIR/econtrol/econtrol" \
-      "$CCR_DIR/atflatcontrols/atflatcontrols" \
       "$TYCONTROLS_DIR"; do
       printf ' -Fu%q' "$path"
     done

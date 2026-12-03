@@ -61,6 +61,34 @@ type
 
 implementation
 
+{$IFDEF LCLCocoa}
+function CocoaShortcut(ACommand: TMenuCmd; ADefault: TShortCut): TShortCut;
+begin
+  { Only change menu defaults. Control is still needed for commands such as
+    indent (Cmd+Tab switches apps) and lowercase (Cmd+L extends a selection). }
+  case ACommand of
+    mcNew, mcOpen, mcSave, mcReload, mcPrint, mcPrintPreview, mcClose, mcReopen,
+    mcUndo, mcCut, mcCopy, mcPaste, mcSelectAll, mcDupLine, mcDelLine,
+    mcMatchBracket, mcUpper, mcJoinLines, mcFind, mcFindInFiles, mcZoomReset:
+      Result := (ADefault and not scCtrl) or scMeta;
+    mcSaveAs: Result := SC(VK_S, [ssMeta, ssShift]);
+    mcSaveAll: Result := SC(VK_S, [ssMeta, ssAlt]);
+    mcRedo: Result := SC(VK_Z, [ssMeta, ssShift]);
+    mcComment: Result := SC(VK_OEM_2, [ssMeta]);
+    mcReplace: Result := SC(VK_F, [ssMeta, ssAlt]);
+    mcReplaceInFiles: Result := SC(VK_F, [ssMeta, ssAlt, ssShift]);
+    mcFindNext: Result := SC(VK_G, [ssMeta]);
+    mcFindPrev: Result := SC(VK_G, [ssMeta, ssShift]);
+    { Cocoa interprets Shift with VK_OEM_PLUS as the '+' key. }
+    mcZoomIn: Result := SC(VK_OEM_PLUS, [ssMeta, ssShift]);
+    mcZoomOut: Result := SC(VK_OEM_MINUS, [ssMeta]);
+    mcFullScreen: Result := SC(VK_F, [ssMeta, ssCtrl]);
+  else
+    Result := ADefault;
+  end;
+end;
+{$ENDIF}
+
 constructor TMenuBuilder.Create(AOwner: TComponent;
   AOnCommand, AOnBookmarkGroup: TNotifyEvent);
 begin
@@ -75,6 +103,9 @@ function TMenuBuilder.AddItem(AParent: TMenuItem; const ACaption: string;
 var
   Item: TCommandMenuItem;
 begin
+  {$IFDEF LCLCocoa}
+  AShortCut := CocoaShortcut(ACommand, AShortCut);
+  {$ENDIF}
   Item := TCommandMenuItem.Create(FOwner);
   Item.Caption := Tr(ACaption);
   if AShortCut <> 0 then
@@ -248,20 +279,20 @@ begin
   FPluginMenu := AddSub(FMainMenu.Items, '&Plugins');
 
   {$IFDEF LCLCocoa}
-  { macOS puts these in the application menu; do not create a top-level
-    Settings menu.  The hidden group is picked up by TMainForm. }
+  { TMainForm attaches this group to the native application menu. }
   FSettingsMenu := TMenuItem.Create(FOwner);
   FSettingsMenu.Name := 'AppSettingsMenu';
-  AddItem(FSettingsMenu, '&Preferences...', SC(Ord(','), [ssMeta]), mcPreferences);
+  AddItem(FSettingsMenu, '&About TyEditor', 0, mcAbout);
+  AddSep(FSettingsMenu);
+  AddItem(FSettingsMenu, '&Preferences...', SC(VK_OEM_COMMA, [ssMeta]), mcPreferences);
   AddItem(FSettingsMenu, '&Keyboard Shortcuts...', SC(Ord('K'), [ssMeta, ssAlt]), mcKeyboardShortcuts);
   {$ELSE}
   FSettingsMenu := AddSub(FMainMenu.Items, 'S&ettings');
   AddItem(FSettingsMenu, '&Preferences...', SC(Ord('P'), [ssCtrl, ssAlt]), mcPreferences);
   AddItem(FSettingsMenu, '&Keyboard Shortcuts...', 0, mcKeyboardShortcuts);
-  {$ENDIF}
-
   M := AddSub(FMainMenu.Items, '&Help');
   AddItem(M, '&About TyEditor', 0, mcAbout);
+  {$ENDIF}
 end;
 
 end.

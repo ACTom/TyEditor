@@ -72,19 +72,21 @@ APP_VERSION="$("$PYTHON" "$ROOT/scripts/dev/version.py" --print "$ROOT/TyEditor.
 [ -n "$APP_VERSION" ] || die "could not read project version from TyEditor.lpi"
 "$PYTHON" "$ROOT/scripts/dev/version.py" --write "$ROOT/TyEditor.lpi" "$ROOT/src/version.inc"
 
+# Keep LAZBUILD_OPTS nonempty when PCP is unset. macOS Bash 3.2 treats an
+# empty array as an unbound variable under set -u.
+LAZBUILD_OPTS+=("--opt=-Fu$TYCONTROLS_DIR")
 UNIT_OPTS=(
-  "--opt=-Fu$TYCONTROLS_DIR"
   "--opt=-Fu$CCR_DIR/atsynedit/atsynedit"
   "--opt=-Fu$CCR_DIR/atsynedit_ex/atsynedit_ex"
   "--opt=-Fu$CCR_DIR/econtrol/econtrol"
   "--opt=-Fu$CCR_DIR/bgrabitmap/bgrabitmap"
-  "--opt=-Fu$CCR_DIR/atflatcontrols/atflatcontrols"
 )
 
 strip_binary() {
   local bin="$1"
   if [ -n "$STRIP" ] && command -v "$STRIP" >/dev/null 2>&1; then
-    "$STRIP" --strip-all "$bin"
+    # Use the default strip mode, which also works with Apple's strip.
+    "$STRIP" "$bin"
   else
     echo "warning: strip tool not found; leaving $bin unstripped" >&2
   fi

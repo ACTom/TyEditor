@@ -82,11 +82,24 @@ function ShortcutCommandID(ACommand: TMenuCmd): string;
 function PluginShortcutID(const APluginID, ACommandID: string): string;
 function ToolShortcutID(const AToolID: string): string;
 function ShortcutDisplay(AShortCut: TShortCut): string;
+{$IFDEF LCLCocoa}
+function IsNativeAppShortcut(AShortCut: TShortCut): Boolean;
+{$ENDIF}
 
 implementation
 
 const
   NoShortcutValue = 'none';
+
+{$IFDEF LCLCocoa}
+function IsNativeAppShortcut(AShortCut: TShortCut): Boolean;
+begin
+  { Cocoa adds Quit, Hide and Hide Others outside the LCL command registry. }
+  Result := (AShortCut = ShortCut(VK_Q, [ssMeta])) or
+    (AShortCut = ShortCut(VK_H, [ssMeta])) or
+    (AShortCut = ShortCut(VK_H, [ssMeta, ssAlt]));
+end;
+{$ENDIF}
 
 function ShortcutCommandID(ACommand: TMenuCmd): string;
 begin
@@ -105,10 +118,21 @@ end;
 
 function ShortcutDisplay(AShortCut: TShortCut): string;
 begin
-  if AShortCut = 0 then
-    Result := ''
-  else
-    Result := ShortCutToText(AShortCut);
+  if AShortCut = 0 then Exit('');
+  {$IFDEF LCLCocoa}
+  Result := ShortCutToText(AShortCut and $FF);
+  if (AShortCut and $FF = VK_OEM_PLUS) and (AShortCut and scShift <> 0) then
+  begin
+    Result := '+';
+    AShortCut := AShortCut and not scShift;
+  end;
+  if AShortCut and scMeta <> 0 then Result := '⌘' + Result;
+  if AShortCut and scShift <> 0 then Result := '⇧' + Result;
+  if AShortCut and scAlt <> 0 then Result := '⌥' + Result;
+  if AShortCut and scCtrl <> 0 then Result := '⌃' + Result;
+  {$ELSE}
+  Result := ShortCutToText(AShortCut);
+  {$ENDIF}
 end;
 
 function MenuCaptionText(const ACaption: string): string;
@@ -280,6 +304,10 @@ begin
       Result := 0
     else
       Result := TextToShortCut(FSettings.Shortcuts.ValueFromIndex[i]);
+    {$IFDEF LCLCocoa}
+    if IsNativeAppShortcut(Result) then
+      Result := DefaultShortcut(AID);
+    {$ENDIF}
   end
   else
     Result := DefaultShortcut(AID);

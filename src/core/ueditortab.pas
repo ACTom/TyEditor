@@ -60,7 +60,7 @@ procedure ApplyEditorViewOptions(AEditor: TATSynEdit; const ASettings: TAppSetti
 implementation
 
 uses
-  ATStringProc, uencoding;
+  ATStringProc, uencoding, ueditorscrollbars;
 
 procedure ApplyEditorViewOptions(AEditor: TATSynEdit; const ASettings: TAppSettings);
 begin
@@ -95,7 +95,6 @@ begin
   AEditor.OptShowFontLigatures := ASettings.FontLigatures;
   AEditor.OptScrollSmooth := ASettings.SmoothScroll;
   AEditor.OptCaretBlinkEnabled := ASettings.CaretBlink;
-  AEditor.OptScrollbarsNew := True;
   AEditor.OptScrollStyleVert := TATEditorScrollbarStyle.Auto;
   AEditor.OptScrollStyleHorz := TATEditorScrollbarStyle.Auto;
   AEditor.OptMinimapVisible := ASettings.ShowMinimap;
@@ -112,7 +111,8 @@ begin
   FUntitledName := APage.Caption;
   FPage.Caption := FUntitledName;
 
-  FEditor := TATSynEdit.Create(AOwner);
+  FEditor := TATSynEdit.Create(FPage);
+  InstallEditorScrollbars(FEditor);
   FEditor.Name := 'Editor_' + ASessionId;
   FEditor.Parent := FPage;
   FEditor.Align := alClient;

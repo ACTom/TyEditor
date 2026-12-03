@@ -1,10 +1,8 @@
 # Keyboard shortcuts
 
-Menus show the active shortcuts for the current platform. The table below uses
-`Ctrl`; on macOS the windowing layer maps the same menu shortcuts to the
-platform command key where appropriate. Menu shortcuts can be changed in
-**Settings > Keyboard Shortcuts...**. On macOS, Preferences and Keyboard
-Shortcuts are provided by the native application menu.
+Menus show the active shortcuts. Open **Settings > Keyboard Shortcuts...** to
+change them. On macOS, **About TyEditor**, **Preferences** and **Keyboard
+Shortcuts** are in the **TyEditor** application menu.
 
 The shortcut editor groups commands by menu. Built-in commands, enabled plugin
 commands and enabled external tools are all listed. Plugin commands appear under
@@ -19,6 +17,34 @@ The editor owns the keys of non-menu actions such as caret movement and
 word-wise selection. Assigning one of those keys to a menu command shows a
 warning; the menu shortcut takes precedence if you continue. These editor-only
 actions are not part of the shortcut editor.
+
+## macOS defaults
+
+The following shortcuts take precedence over the Windows and Linux defaults
+listed below. Other commands use the keys in those tables.
+
+| Shortcut | Action |
+| --- | --- |
+| `Cmd+N` / `Cmd+O` / `Cmd+R` | New / open / reload |
+| `Cmd+S` / `Cmd+Shift+S` / `Cmd+Option+S` | Save / save as / save all |
+| `Cmd+W` / `Cmd+Shift+T` | Close / reopen tab |
+| `Cmd+P` / `Cmd+Shift+P` | Print / print preview |
+| `Cmd+Z` / `Cmd+Shift+Z` | Undo / redo |
+| `Cmd+X` / `Cmd+C` / `Cmd+V` / `Cmd+A` | Cut / copy / paste / select all |
+| `Cmd+D` / `Cmd+Shift+L` / `Cmd+J` | Duplicate / delete / join lines |
+| `Cmd+/` / `Cmd+B` / `Cmd+Shift+U` | Toggle comment / matching bracket / uppercase |
+| `Cmd+F` / `Cmd+Option+F` | Find / replace |
+| `Cmd+G` / `Cmd+Shift+G` | Find next / previous |
+| `Cmd+Shift+F` / `Cmd+Option+Shift+F` | Find / replace in files |
+| `⌘+` / `⌘−` / `⌘0` | Zoom in / out / reset |
+| `Ctrl+Cmd+F` | Toggle full screen |
+| `Cmd+,` / `Cmd+Option+K` | Preferences / keyboard shortcuts |
+| `Cmd+Q` / `Cmd+H` / `Cmd+Option+H` | Quit / hide TyEditor / hide other apps |
+
+macOS reserves the Quit and Hide shortcuts. The shortcut editor shows
+Command (⌘), Shift (⇧), Option (⌥) and Control (⌃). On a US keyboard use
+`Cmd+Shift+=` to zoom in. `Ctrl+L` converts text to lowercase and `Cmd+L`
+extends the selection by a line.
 
 ## Files and tabs
 
@@ -86,8 +112,6 @@ Double-clicking empty space in the tab bar also creates a new document.
 | `Ctrl+F9` | Play bound macro |
 | `Ctrl+Alt+M` | Open macro manager |
 | `Ctrl+Alt+P` | Open Preferences |
-| `Cmd+,` (macOS) | Open Preferences |
-| `Cmd+Alt+K` (macOS) | Open Keyboard Shortcuts |
 
 ## Text-editor defaults
 

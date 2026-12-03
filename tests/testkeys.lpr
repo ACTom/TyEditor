@@ -2,9 +2,9 @@ program testkeys;
 {$mode objfpc}{$H+}
 
 uses
-  Interfaces, SysUtils, Classes, Menus, LCLProc,
+  Interfaces, SysUtils, Classes, Menus, LCLProc, LCLType,
   ATSynEdit_Keymap, ATSynEdit_Commands,
-  ucommands, usettings, ukeybindings, ueditorkeymap;
+  ucommands, usettings, ukeybindings, ueditorkeymap, umenubuilder;
 
 var
   Failures: Integer = 0;
@@ -44,6 +44,66 @@ begin
   Result := False;
 end;
 
+procedure CheckPlatformMenu;
+const
+  Primary = {$IFDEF LCLCocoa}scMeta{$ELSE}scCtrl{$ENDIF};
+var
+  Owner: TComponent;
+  Builder: TMenuBuilder;
+  AboutItem: TMenuItem;
+  Settings: TAppSettings;
+  Manager: TShortcutManager;
+begin
+  Owner := TComponent.Create(nil);
+  Builder := TMenuBuilder.Create(Owner, nil, nil);
+  Settings := TAppSettings.Create;
+  Manager := TShortcutManager.Create(Settings);
+  try
+    Builder.Build;
+    AboutItem := Owner.FindComponent(ShortcutCommandID(mcAbout)) as TMenuItem;
+    Manager.CaptureDefaults(Builder.MainMenu.Items);
+    {$IFDEF LCLCocoa}
+    Manager.CaptureDefaults(Builder.SettingsMenu);
+    Check(Builder.SettingsMenu.Items[0] = AboutItem, 'About leads the application menu');
+    Check(Manager.CurrentShortcut(mcPreferences) = ShortCut(VK_OEM_COMMA, [ssMeta]),
+      'Cmd+comma opens preferences');
+    Check(Manager.CurrentShortcut(mcRedo) = ShortCut(VK_Z, [ssMeta, ssShift]),
+      'Cmd+Shift+Z redoes');
+    Check(Manager.CurrentShortcut(mcSaveAs) = ShortCut(VK_S, [ssMeta, ssShift]),
+      'Cmd+Shift+S saves as');
+    Check(Manager.CurrentShortcut(mcZoomIn) = ShortCut(VK_OEM_PLUS, [ssMeta, ssShift]),
+      'Cmd+plus zooms in');
+    Check(ShortcutDisplay(Manager.CurrentShortcut(mcCopy)) = '⌘C',
+      'Copy shows the Command modifier');
+    Check(Length(Manager.Conflicts('', ShortCut(VK_Q, [ssMeta]))) = 0,
+      'native Cmd+Q is free for Quit');
+    Check(Length(Manager.Conflicts('', ShortCut(VK_H, [ssMeta]))) = 0,
+      'native Cmd+H is free for Hide');
+    Settings.Shortcuts.Values[ShortcutCommandID(mcComment)] :=
+      ShortCutToText(ShortCut(VK_Q, [ssMeta]));
+    Check(Manager.CurrentShortcut(mcComment) = Manager.DefaultShortcut(mcComment),
+      'a saved override cannot shadow native Quit');
+    {$ELSE}
+    Check((AboutItem <> nil) and (AboutItem.Parent.Caption = '&Help'), 'About in Help');
+    Check(Manager.CurrentShortcut(mcRedo) = ShortCut(VK_Y, [ssCtrl]), 'Ctrl+Y redoes');
+    Check(Manager.CurrentShortcut(mcComment) = ShortCut(VK_Q, [ssCtrl]),
+      'Ctrl+Q toggles comments');
+    {$ENDIF}
+    Check(Manager.CurrentShortcut(mcCopy) = (Primary or VK_C), 'platform copy');
+    Check(Manager.CurrentShortcut(mcPaste) = (Primary or VK_V), 'platform paste');
+    Check(Manager.CurrentShortcut(mcCut) = (Primary or VK_X), 'platform cut');
+    Check(Manager.CurrentShortcut(mcSelectAll) = (Primary or VK_A), 'platform select all');
+    Check(Manager.CurrentShortcut(mcUndo) = (Primary or VK_Z), 'platform undo');
+    Check(Manager.CurrentShortcut(mcClose) = (Primary or VK_W), 'platform close tab');
+    Check(Length(Manager.ValidateConflicts) = 0, 'menu defaults have no duplicates');
+  finally
+    Manager.Free;
+    Settings.Free;
+    Builder.Free;
+    Owner.Free;
+  end;
+end;
+
 var
   Owner: TComponent;
   Root, Sub: TMenuItem;
@@ -55,6 +115,7 @@ var
   NewID, OpenID, PluginID, ToolID: string;
   NewKey, OpenKey, PluginKey, ToolKey: TShortCut;
 begin
+  CheckPlatformMenu;
   Owner := TComponent.Create(nil);
   Settings := TAppSettings.Create;
   Manager := TShortcutManager.Create(Settings);
@@ -145,8 +206,8 @@ begin
         'non-menu editor key retained');
       Check(EditorKeyConflictName(EditorMap, ShortCut(Ord('Y'), [ssCtrl])) = '',
         'removed old Ctrl+Y is not reported');
-      Check(EditorKeyConflictName(EditorMap, ShortCut(Ord('L'), [ssCtrl])) <> '',
-        'non-menu Ctrl+L is reported');
+      Check(EditorKeyConflictName(EditorMap, scXControl or VK_L) <> '',
+        'editor expand-selection shortcut is reported');
       Check(EditorKeyConflictName(EditorMap, 0) = '',
         'empty editor conflict query');
     finally

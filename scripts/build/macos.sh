@@ -47,8 +47,9 @@ build_arch() {
   local bin="$ROOT/dist/.TyEditor-$cpu"
 
   echo "Building macOS $cpu..."
-  "$LAZBUILD" "${LAZBUILD_OPTS[@]}" --os=darwin --cpu="$cpu" --ws=cocoa \
-    "${UNIT_OPTS[@]}" "$ROOT/TyEditor.lpi"
+  # Use the registered packages together. Mixing CCR sources and compiled
+  # Online Package Manager units causes checksum mismatches on a clean build.
+  "$LAZBUILD" "${LAZBUILD_OPTS[@]}" --os=darwin --cpu="$cpu" --ws=cocoa "$ROOT/TyEditor.lpi"
   cp "$ROOT/TyEditor" "$bin"
   strip_binary "$bin"
   package_app "$bin" "$app"

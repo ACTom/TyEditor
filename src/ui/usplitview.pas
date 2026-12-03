@@ -84,6 +84,9 @@ type
 
 implementation
 
+uses
+  ueditorscrollbars;
+
 constructor TSplitView.Create(AOwner: TComponent; AHost: TWinControl;
   ASettings: TAppSettings);
 begin
@@ -95,6 +98,7 @@ begin
 
   FPanel := TTyPanel.Create(Self);
   FPanel.Name := 'SplitPanel';
+  FPanel.StyleOverride := 'border-radius: 0;';
   FPanel.Parent := FHost;
   FPanel.Align := alRight;
   FPanel.Width := 420;
@@ -106,6 +110,7 @@ begin
   FBar.Parent := FHost;
   FBar.Align := alNone;
   FBar.Width := 8;
+  FPanel.BorderSpacing.Left := FBar.Width;
   FBar.Cursor := crHSplit;
   FBar.Visible := False;
   FBar.OnMouseDown := @BarMouseDown;
@@ -113,19 +118,20 @@ begin
   FBar.OnMouseUp := @BarMouseUp;
 
   FLabel := TTyLabel.Create(Self);
+  FLabel.StyleOverride := 'padding: 0 0 0 12px;';
   FLabel.Parent := FPanel;
   FLabel.Align := alTop;
   FLabel.Height := 24;
   FLabel.Caption := Tr('Document map (read-only)');
 
   FEditor := TATSynEdit.Create(Self);
+  InstallEditorScrollbars(FEditor);
   FEditor.Name := 'Preview';
   FEditor.Parent := FPanel;
   FEditor.Align := alClient;
   FEditor.ModeReadOnly := True;
   FEditor.OptCaretVirtual := False;
   FEditor.OptCaretManyAllowed := False;
-  FEditor.OptScrollbarsNew := True;
   FEditor.OptMinimapVisible := False;
   FEditor.OptMicromapVisible := False;
   FEditor.OptBorderVisible := False;

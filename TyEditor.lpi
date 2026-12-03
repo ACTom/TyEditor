@@ -47,6 +47,7 @@
       </Item>
       <Item>
         <PackageName Value="atsynedit_package"/>
+        <MinVersion Major="2" Minor="29" Valid="True"/>
       </Item>
       <Item>
         <PackageName Value="atsynedit_ex_package"/>
@@ -115,6 +116,11 @@
         <IsPartOfProject Value="True"/>
         <UsageCount Value="20"/>
         <IsVisibleTab Value="True"/>
+      </Unit>
+      <Unit>
+        <Filename Value="src/core/ueditorscrollbars.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UsageCount Value="20"/>
       </Unit>
       <Unit>
         <Filename Value="src/core/ueditortab.pas"/>
