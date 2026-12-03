@@ -5,6 +5,20 @@ All notable changes to **TyEditor** are documented in this file. The project use
 
 > 中文版见 [CHANGELOG.md](CHANGELOG.md).
 
+## [0.2.1] — 2026-12-03
+
+- On macOS, About TyEditor now appears in the application menu. Common editing
+  and file commands use ⌘ shortcuts. Custom shortcuts can no longer override
+  the system shortcuts for quitting and hiding apps.
+- Fixed a macOS startup crash and a distorted app icon in Finder's list view.
+- The editor and F8 document map now use TyControls scrollbars that follow the
+  active theme. Scrollbars and the status bar have square corners, and the
+  document map title has more space to its left.
+- Closing a tab now frees its editor. Line comments toggle across the whole
+  selection and can be undone in one step.
+- Builds require ATSynEdit 2.29 or later with custom scrollbar support. The
+  macOS build scripts now work with the system versions of Bash and strip.
+
 ## [0.2.0] — 2026-11-06
 
 The first feature release after 0.1.0: printing and print preview, a keyboard
