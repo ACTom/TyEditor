@@ -40,6 +40,13 @@ begin
       Halt(1);
     Manager.LoadFromFile(BaseLib);
     RegisterExtendedLexers(Manager);
+    if ParamStr(1) = '--extensions' then
+    begin
+      for i := 0 to Manager.AnalyzerCount - 1 do
+        if not Manager.Analyzers[i].Deleted then
+          WriteLn(Manager.Analyzers[i].Extentions);
+      Exit;
+    end;
     if not Check(Manager.AnalyzerCount >= 58, 'expected at least 58 lexers') then
       Halt(1);
     for i := 0 to Manager.AnalyzerCount - 1 do

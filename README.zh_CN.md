@@ -8,7 +8,7 @@ TyEditor 面向 Linux、Windows 和 macOS，保留经典文本编辑器的使用
 
 [English](README.md) · [简体中文](README.zh_CN.md)
 
-<p align="center"><img src="assets/screenshot.png" width="820" alt="TyEditor 截图"></p>
+<p align="center"><img src="assets/screenshot.png" width="820" alt="macOS 版 TyEditor 显示 Pascal 源码、缩略图和 TyControls 滚动条"></p>
 
 ## 功能亮点
 
@@ -22,7 +22,7 @@ TyEditor 面向 Linux、Windows 和 macOS，保留经典文本编辑器的使用
 - **外部工具**：在 **工具 > 管理工具...** 中配置自己的命令。工具从标准输入接收选区或整个文档，向标准输出写回结果，支持 `${file}`、`${line}` 等占位符，并在后台运行，可取消、可设超时。外部工具与插件系统相互独立。
 - **适合长时间阅读**：7 套编辑器配色方案（每套含浅色/深色）、TyControls 界面主题、minimap/micromap、行号、标尺、空白字符显示，以及 `F8` 只读文档地图。
 - **打印与自定义**：打印预览、可选打印选区、语法高亮打印、页边距、页眉/页脚和行号；重新设计的偏好设置与键盘快捷键编辑器，无需手改 JSON 即可配置。
-- **桌面集成**：单实例命令行打开、拖放打开、Linux 桌面入口、Windows 安装包（可选关联 `.txt`）和 macOS app bundle。
+- **桌面集成**支持单实例命令行打开、拖放打开、Linux 桌面入口和 Windows 安装包（可选关联 `.txt`）。在 macOS 访达中，文本和源码文件可通过 **打开方式 → TyEditor** 打开。对未知后缀或无后缀的文件，也可选择 **服务 → 使用 TyEditor 打开**。
 
 ## 快速开始
 

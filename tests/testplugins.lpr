@@ -1,13 +1,29 @@
 program testplugins;
 {$mode objfpc}{$H+}
 uses
-  SysUtils, Classes, fpjson, FileUtil, zipper, upluginapi, upluginhost, upluginmanager;
+  SysUtils, Classes, Process, fpjson, FileUtil, zipper, upluginapi, upluginhost, upluginmanager;
 
 function Check(ACond: Boolean; const AMessage: string): Boolean;
 begin
   Result := ACond;
   if not Result then
     WriteLn('FAIL: ', AMessage);
+end;
+
+procedure BuildPackage(const SourceDir, OutputFile: string);
+var
+  Script, Python, Output: string;
+begin
+  { Exercise the release packager. FPC 3.2.3 on macOS unpacks TZipper's
+    OS_OSX entries with mode 000. Keep TZipper for malformed archives only. }
+  Script := ExpandFileName(ExtractFilePath(ParamStr(0)) + '../scripts/dev/package-plugin.py');
+  Python := GetEnvironmentVariable('PYTHON');
+  if Python = '' then Python := 'python3';
+  if not RunCommand(Python, [Script, SourceDir, OutputFile], Output, [poStderrToOutPut]) then
+  begin
+    WriteLn('FAIL: package fixture: ', Output);
+    Halt(1);
+  end;
 end;
 
 function NewRequest(const APlugin, ACommand: string; const AText: string): TJSONObject;
@@ -489,16 +505,7 @@ begin
       PackageRoot := IncludeTrailingPathDelimiter(ExtractFileDir(ExpandFileName(ParamStr(0)))) +
         'fixtures' + PathDelim + 'package';
       PackageFile := IncludeTrailingPathDelimiter(ConfigDir) + 'test.typlugin';
-      Zip := TZipper.Create;
-      try
-        Zip.FileName := PackageFile;
-        Zip.Entries.AddFileEntry(IncludeTrailingPathDelimiter(PackageRoot) + 'plugin.json', 'plugin.json');
-        Zip.Entries.AddFileEntry(IncludeTrailingPathDelimiter(PackageRoot) + 'main.ps', 'main.ps');
-        Zip.Entries.AddFileEntry(IncludeTrailingPathDelimiter(PackageRoot) + 'locales/en.json', 'locales/en.json');
-        Zip.ZipAllFiles;
-      finally
-        Zip.Free;
-      end;
+      BuildPackage(PackageRoot, PackageFile);
       if not Check(Manager.InstallPackage(PackageFile, ErrorText),
         'package install: ' + ErrorText) then Halt(21);
       Manager.Refresh;
@@ -512,15 +519,7 @@ begin
       IncompatRoot := IncludeTrailingPathDelimiter(ExtractFileDir(ExpandFileName(ParamStr(0)))) +
         'fixtures' + PathDelim + 'package-incompatible';
       PackageFile := IncludeTrailingPathDelimiter(ConfigDir) + 'incompatible.typlugin';
-      Zip := TZipper.Create;
-      try
-        Zip.FileName := PackageFile;
-        Zip.Entries.AddFileEntry(IncludeTrailingPathDelimiter(IncompatRoot) + 'plugin.json', 'plugin.json');
-        Zip.Entries.AddFileEntry(IncludeTrailingPathDelimiter(IncompatRoot) + 'main.ps', 'main.ps');
-        Zip.ZipAllFiles;
-      finally
-        Zip.Free;
-      end;
+      BuildPackage(IncompatRoot, PackageFile);
       if not Check(Manager.InstallPackage(PackageFile, ErrorText),
         'incompatible package install: ' + ErrorText) then Halt(28);
       Manager.Refresh;

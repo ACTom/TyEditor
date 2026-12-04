@@ -1,6 +1,6 @@
-; Inno Setup 6 script for TyEditor (Windows).
+; Inno Setup 6 for x86, Inno Setup 7 for native x64.
 ; Build from the repository root:
-;   ./scripts/package/installer.sh
+;   ./scripts/package/installer.sh [win32|win64]
 ;
 ; The uninstaller intentionally does not remove %APPDATA%\TyEditor (settings,
 ; session, backups) so user data survives upgrades and uninstalls.
@@ -11,17 +11,30 @@
 #endif
 #define AppPublisher "TyEditor"
 #define AppExe "TyEditor.exe"
-#define DistDir "..\..\dist\win32-i386"
+#ifdef BuildWin64
+  #define DistDir "..\..\dist\win64-x86_64"
+  #define SetupSuffix "-win64"
+#else
+  #define DistDir "..\..\dist\win32-i386"
+  #define SetupSuffix ""
+#endif
 
 [Setup]
+#ifdef BuildWin64
+SetupArchitecture=x64
+ArchitecturesAllowed=x64compatible
+; Keep the per-user registry view and uninstall log shared with x86 installs.
+ArchitecturesInstallIn64BitMode=
+#endif
 AppId={{6B9D0D3A-5A1B-4D64-9E6E-123456789ABC}
 AppName={#AppName}
 AppVersion={#AppVersion}
+VersionInfoVersion={#AppVersion}.0
 AppPublisher={#AppPublisher}
 DefaultDirName={localappdata}\Programs\TyEditor
 DefaultGroupName=TyEditor
 OutputDir=..\..\dist
-OutputBaseFilename=TyEditorSetup-{#AppVersion}
+OutputBaseFilename=TyEditorSetup-{#AppVersion}{#SetupSuffix}
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern

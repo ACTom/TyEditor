@@ -12,7 +12,7 @@ intelligence.
 
 [English](README.md) · [简体中文](README.zh_CN.md)
 
-<p align="center"><img src="assets/screenshot.png" width="820" alt="TyEditor screenshot"></p>
+<p align="center"><img src="assets/screenshot.png" width="820" alt="TyEditor on macOS showing Pascal code, the minimap and a TyControls scrollbar"></p>
 
 ## Highlights
 
@@ -48,8 +48,10 @@ intelligence.
   and a Keyboard Shortcuts editor make the editor configurable without editing
   JSON.
 - **Desktop integration** — single-instance command-line opening, drag and drop,
-  Linux desktop entry, Windows installer with optional `.txt` association, and
-  a macOS app bundle.
+  a Linux desktop entry and a Windows installer with optional `.txt` association.
+  On macOS, choose TyEditor from Finder’s **Open With** menu for text and source
+  files. **Services → Open with TyEditor** also accepts files with unknown or
+  missing extensions.
 
 ## Quick start
 

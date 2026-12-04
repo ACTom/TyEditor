@@ -513,6 +513,15 @@ procedure TMainForm.LoadAppIcon;
 var
   P: string;
 begin
+  {$IFDEF LCLCocoa}
+  if FileExists(ExtractFilePath(ParamStr(0)) + '../Resources/TyEditor.icns') then
+  begin
+    { Application.Initialize loads MAINICON. Clearing it restores the padded,
+      multi-resolution bundle icon in the Dock. }
+    Application.Icon.Clear;
+    Exit;
+  end;
+  {$ENDIF}
   P := AppIconFileName;
   if (P = '') or (not FileExists(P)) then Exit;
   try

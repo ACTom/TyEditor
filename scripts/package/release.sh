@@ -50,6 +50,7 @@ require_dir "$DIST/win64-x86_64"
 require_dir "$DIST/macos-x86_64/TyEditor.app"
 require_dir "$DIST/macos-aarch64/TyEditor.app"
 [ -f "$DIST/TyEditorSetup-$VERSION.exe" ] || die "missing installer: $DIST/TyEditorSetup-$VERSION.exe"
+[ -f "$DIST/TyEditorSetup-$VERSION-win64.exe" ] || die "missing installer: $DIST/TyEditorSetup-$VERSION-win64.exe"
 
 archive_tar "$DIST/linux-x86_64" "$DIST/TyEditor-$VERSION-linux-x86_64.tar.gz"
 archive_tar "$DIST/linux-aarch64" "$DIST/TyEditor-$VERSION-linux-aarch64.tar.gz"
@@ -68,6 +69,7 @@ archive_app_zip "$DIST/macos-aarch64" "$DIST/TyEditor-$VERSION-macos-aarch64.zip
     "TyEditor-$VERSION-macos-x86_64.zip" \
     "TyEditor-$VERSION-macos-aarch64.zip" \
     "TyEditorSetup-$VERSION.exe" \
+    "TyEditorSetup-$VERSION-win64.exe" \
     > SHA256SUMS
 )
 

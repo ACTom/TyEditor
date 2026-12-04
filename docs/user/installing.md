@@ -163,16 +163,17 @@ This installs the binary, `data/`, `languages/`, the desktop entry and the
 
 ### Windows installer
 
-The Inno Setup script is `packaging/windows/tyeditor.iss`. The wrapper builds
-the 32-bit Windows binary and invokes Inno Setup through Wine:
+The wrapper builds the selected Windows binary and compiles
+`packaging/windows/tyeditor.iss` through Wine. The default target is win32.
 
 ```bash
-export ISCC="/path/to/ISCC.exe"
-./scripts/package/installer.sh
+ISCC="/path/to/InnoSetup6/ISCC.exe" ./scripts/package/installer.sh win32
+ISCC="/path/to/InnoSetup7/ISCC.exe" ./scripts/package/installer.sh win64
 ```
 
-The result is `dist/TyEditorSetup-<version>.exe`. The installer creates an
-optional `.txt` file association; the uninstaller intentionally leaves user
+The x86 installer is `dist/TyEditorSetup-<version>.exe`. The native x64
+installer is `dist/TyEditorSetup-<version>-win64.exe`. Both install for the
+current user and offer an optional `.txt` association. Uninstalling preserves
 settings and sessions in `%APPDATA%\TyEditor`.
 
 ## Versioning

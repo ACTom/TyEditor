@@ -5,6 +5,23 @@ All notable changes to **TyEditor** are documented in this file. The project use
 
 > 中文版见 [CHANGELOG.md](CHANGELOG.md).
 
+## [0.2.2] — 2026-12-05
+
+- The editor and F8 document map now use 64-bit pixel positions directly.
+  Removing range scaling preserves single-pixel precision on both axes for
+  large files. Builds require TyControls with `Int64` scrollbars.
+- Finder now offers TyEditor as an alternative editor for text and source
+  files under **Open With**. The macOS build combines the bundled lexer
+  extensions with common text formats to register 179 extensions.
+- Finder's **Services → Open with TyEditor** accepts multiple files, including
+  files with unknown or missing extensions. Opening a file again selects its
+  existing tab.
+- Fixed the Dock icon growing on launch. Both READMEs now show a screenshot
+  of TyEditor running on macOS.
+- Both Windows installers now share one Inno Setup script. Release packaging
+  checks for the x86 and native x64 installers and includes both in the
+  SHA-256 manifest.
+
 ## [0.2.1] — 2026-12-03
 
 - On macOS, About TyEditor now appears in the application menu. Common editing

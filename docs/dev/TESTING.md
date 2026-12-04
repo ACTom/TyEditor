@@ -15,9 +15,11 @@ The runner builds and executes:
 | --- | --- |
 | `tests/testencoding` | Encoding detection and round trips |
 | `tests/testfindasync` | Asynchronous find-in-files cancellation and filters |
+| `tests/testmacplist.py` | Generated macOS document associations and Finder service |
 | `tests/testplugins` | Package/manifest parsing, locales, process runtime, timeouts, malformed responses, PascalScript, install/uninstall, unsafe archives and user override |
 | `tests/testtools` | External-tool storage round trip, placeholder expansion, stdin/stdout execution, large input, exit codes, timeout, cancellation and invalid configuration |
 | `tests/testsyntax` | Extended lexer registration, rule validity and filename matching |
+| `tests/testscrollbars` | Pixel precision across Int64 ranges, viewport changes and scroll events on both axes |
 | `tests/testfindfiles` | Find-in-files engine with an explicit directory, mask and query |
 
 `testplugins --bundled` runs only the four bundled PascalScript examples. It can
@@ -262,3 +264,10 @@ Lazarus.
 12. On macOS, verify **Preferences...** (`Cmd+,`) and **Keyboard Shortcuts...**
     (`Cmd+Alt+K`) appear in the application menu and no top-level Settings menu
     is shown.
+13. On macOS, test the packaged app with Finder's **Open With** menu for
+    `.txt`, `.lpr` and `.tfvars`. Quit the app, select a `Makefile` and a
+    file with an unknown suffix, and choose **Services → Open with TyEditor**.
+    Repeat with the app running and check that each file has a single tab.
+    Include spaces, Unicode and `#` in a filename.
+14. On macOS, compare the Dock icon before and after launching the packaged
+    app. The blue square should keep the same margins as adjacent app icons.

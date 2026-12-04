@@ -14,6 +14,7 @@
 /tests/testfindfiles
 /tests/testkeys
 /tests/testprint
+/tests/testscrollbars
 /tests/testsyntax
 /tests/testplugins
 /tests/*.exe

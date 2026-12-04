@@ -14,11 +14,14 @@ implementation
 uses
   Classes, Controls, Math, ATSynEdit_Scrollbar, tyControls.ScrollBar;
 
+{$if not declared(TTyScrollEvent)}
+  {$fatal TyEditor requires TyControls with Int64 scrollbars (ee65c6f1 or later)}
+{$endif}
+
 type
   TEditorScrollbar = class(TATEditorScrollbarBase)
   private
     FBar: TTyScrollBar;
-    FLast, FScale, FPosition: Int64;
     procedure BarChanged(Sender: TObject);
   protected
     function GetControl: TControl; override;
@@ -52,30 +55,20 @@ end;
 
 function TEditorScrollbar.GetPosition: Int64;
 begin
-  Result := FPosition;
+  Result := FBar.Position;
 end;
 
 procedure TEditorScrollbar.Update(const AMax, ASmallChange, APageSize,
   APosition: Int64; AIndentCorner: Boolean);
-const
-  MaxSpan = High(Integer) div 2;
 begin
-  { ATSynEdit supplies the full extent in pixels. TyControls uses the last
-    reachable position as Max and adds PageSize when sizing the thumb. }
-  FLast := Max(Int64(0), AMax - APageSize);
-  FPosition := EnsureRange(APosition, Int64(0), FLast);
-  { Keep pixel precision until the range needs scaling. Leave headroom for
-    page steps and round Max up so the last pixel is always reachable. }
-  FScale := 1 + Max(AMax, APageSize) div MaxSpan;
   FBar.OnChange := nil;
   try
-    FBar.Max := FLast div FScale + Ord(FLast mod FScale <> 0);
-    FBar.PageSize := Max(Int64(1), APageSize div FScale);
-    FBar.SmallChange := Max(Int64(1), ASmallChange div FScale);
-    if FPosition = FLast then
-      FBar.Position := FBar.Max
-    else
-      FBar.Position := FPosition div FScale;
+    { ATSynEdit supplies the full extent in pixels. TyControls uses the last
+      reachable position as Max and adds PageSize when sizing the thumb. }
+    FBar.Max := Max(Int64(0), AMax - APageSize);
+    FBar.PageSize := Max(Int64(1), APageSize);
+    FBar.SmallChange := Max(Int64(1), ASmallChange);
+    FBar.Position := APosition;
     if FBar.Kind = sbHorizontal then
       FBar.BorderSpacing.Right := IfThen(AIndentCorner, FBar.Height, 0);
   finally
@@ -85,10 +78,6 @@ end;
 
 procedure TEditorScrollbar.BarChanged(Sender: TObject);
 begin
-  if FBar.Position = FBar.Max then
-    FPosition := FLast
-  else
-    FPosition := FBar.Position * FScale;
   DoChange;
 end;
 

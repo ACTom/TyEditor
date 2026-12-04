@@ -15,7 +15,7 @@ script flow and release checks for maintainers.
 | `scripts/build/win64.sh` | Windows x86_64 build |
 | `scripts/build/macos.sh` | macOS x86_64 and aarch64 app bundles |
 | `scripts/package/install-desktop.sh` | Install Linux binary and desktop entry |
-| `scripts/package/installer.sh` | Build Windows installer through Wine |
+| `scripts/package/installer.sh` | Build the win32 or win64 installer through Wine |
 | `scripts/package/release.sh` | Archive all release packages and write `dist/SHA256SUMS` |
 | `scripts/dev/version.py` | Read/write version from `TyEditor.lpi` |
 | `scripts/dev/run-tests.sh` | Build and run automated tests |
@@ -78,9 +78,10 @@ outputs.
    python3 scripts/dev/version.py --check TyEditor.lpi src/version.inc
    ```
 4. Build the intended targets with `./scripts/build.sh`.
-5. Package bundled plugins with `./scripts/dev/package-plugins.sh` and build the
-   Windows installer with `./scripts/package/installer.sh` when releasing
-   Windows packages.
+5. Package bundled plugins with `./scripts/dev/package-plugins.sh`. Run
+   `./scripts/package/installer.sh win32` with Inno Setup 6 and
+   `./scripts/package/installer.sh win64` with Inno Setup 7. Set `ISCC` to
+   the corresponding compiler before each build.
 6. Smoke-test each package on its target platform:
    - launch, open a file from the command line;
    - restore a session with an unsaved buffer;
@@ -93,7 +94,8 @@ outputs.
 7. Sign/notarize both macOS app bundles separately if distributing them publicly.
 8. Run `./scripts/package/release.sh` to archive all release packages and
    refresh `dist/SHA256SUMS`; publish `dist/plugins/*.typlugin` as well.
-9. Verify the generated installer filename uses the `.lpi` version.
+9. Verify that both installer filenames use the `.lpi` version and that
+   `dist/SHA256SUMS` includes all eight packages.
 
 ## Packaging assets
 
@@ -105,8 +107,10 @@ outputs.
   `data/icons/tyeditor-1024.png` with `scripts/dev/make-macos-icns.py`. The
   script applies the Big Sur 824/1024 grid and writes the Retina ICNS types.
 - `packaging/linux/tyeditor.desktop` — desktop entry.
-- `packaging/macos/Info.plist` — macOS app metadata; the build script updates
-  its version from `TyEditor.lpi`.
+- `packaging/macos/Info.plist` is the bundle template. The macOS build runs
+  `make-plist.py` to set the project version and collect filename extensions
+  from both lexer tables. It also copies the localized Finder service names
+  from `packaging/macos/*.lproj` into the bundle's Resources directory.
 
 Build output directories (`build/`, `dist/`) and local environment files are
 ignored by Git.
