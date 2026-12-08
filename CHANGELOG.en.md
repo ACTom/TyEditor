@@ -5,6 +5,22 @@ All notable changes to **TyEditor** are documented in this file. The project use
 
 > 中文版见 [CHANGELOG.md](CHANGELOG.md).
 
+## [0.2.3] — 2026-12-09
+
+- macOS now uses the bundled Dock icon from the first frame, fixing the brief
+  size change during launch.
+- Fixed the missing-parent-window error for `AppSizerPanel` that could appear
+  on macOS when starting with session restore turned off.
+- Quitting from the macOS Dock now saves the session and clears the running
+  marker, so the next launch can restore tabs without a crash-recovery prompt.
+- Fixed a crash when restoring a Markdown tab or opening the F8 document map.
+  Both views display text immediately and apply highlighting as soon as the
+  syntax data for each line is ready.
+- Updated to TyControls `main` (`c297378d`). The editor and F8 document map
+  keep 64-bit pixel positions and scale the thumb only when the document
+  exceeds the scrollbar's range. Line and page scrolling retain their exact
+  pixel steps even in large files.
+
 ## [0.2.2] — 2026-12-05
 
 - The editor and F8 document map now use 64-bit pixel positions directly.

@@ -246,10 +246,6 @@ end;
 
 function AppIconFileName: string;
 begin
-  {$IFDEF DARWIN}
-  Result := FindResourcePath('data/icons/tyeditor-256.png');
-  if Result <> '' then Exit;
-  {$ENDIF}
   Result := FindResourcePath('data/icons/tyeditor.ico');
 end;
 

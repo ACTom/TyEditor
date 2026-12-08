@@ -88,7 +88,6 @@ type
     FRestoring: Boolean;
     FBookmarkGroup: Integer;
     FStartupDone: Boolean;
-    FStartupRestorePending: Boolean;
     FStartupWasUnclean: Boolean;
     FRunningMarker: string;
     FLang: string;
@@ -292,6 +291,7 @@ type
     procedure PrintFromPreview(Sender: TObject);
     procedure CloseAppLater(Data: PtrInt);
     procedure MaybeCloseAfterTabClose(Data: PtrInt);
+    procedure EndSession(Sender: TObject);
     procedure DoFormClose(Sender: TObject; var CloseAction: TCloseAction);
     procedure DoFormShow(Sender: TObject);
   public
@@ -382,16 +382,10 @@ begin
   FSessionTimer.Interval := FSettings.AutoSnapshotSec * 1000;
   FSessionTimer.OnTimer := @SessionTimerTick;
 
-  { Session restore is deferred until OnShow: a crash-recovery dialog shown
-    from the constructor runs before Application.MainForm is assigned and is
-    therefore not themed by the main form's controller. }
-  FStartupRestorePending := FSettings.RestoreSession;
-  if not FStartupRestorePending then
-  begin
-    NewUntitled;
-    SelectTab(ActiveTab);
-  end;
   FSessionTimer.Enabled := True;
+  {$IFDEF LCLCocoa}
+  Application.AddOnEndSessionHandler(@EndSession);
+  {$ENDIF}
   OnClose := @DoFormClose;
   OnShow := @DoFormShow;
 end;
@@ -402,6 +396,9 @@ var
   Tab: TEditorTab;
 begin
   FDestroying := True;
+  {$IFDEF LCLCocoa}
+  Application.RemoveOnEndSessionHandler(@EndSession);
+  {$ENDIF}
   if FSessionTimer <> nil then
     FSessionTimer.Enabled := False;
   if FSplitView <> nil then
@@ -515,12 +512,7 @@ var
 begin
   {$IFDEF LCLCocoa}
   if FileExists(ExtractFilePath(ParamStr(0)) + '../Resources/TyEditor.icns') then
-  begin
-    { Application.Initialize loads MAINICON. Clearing it restores the padded,
-      multi-resolution bundle icon in the Dock. }
-    Application.Icon.Clear;
     Exit;
-  end;
   {$ENDIF}
   P := AppIconFileName;
   if (P = '') or (not FileExists(P)) then Exit;
@@ -3741,15 +3733,16 @@ begin
     ReleaseSingleInstance;
 end;
 
-procedure TMainForm.DoFormClose(Sender: TObject; var CloseAction: TCloseAction);
+procedure TMainForm.EndSession(Sender: TObject);
 begin
-  if FClosing then
-  begin
-    CloseAction := caFree;
-    Exit;
-  end;
+  if FClosing then Exit;
   FClosing := True;
   SaveSessionAndSettings;
+end;
+
+procedure TMainForm.DoFormClose(Sender: TObject; var CloseAction: TCloseAction);
+begin
+  EndSession(Sender);
   CloseAction := caFree;
 end;
 
@@ -3762,15 +3755,13 @@ begin
   FStartupDone := True;
   ApplyFormStayOnTop(Self, FSettings.AlwaysOnTop);
   ApplyDialogStayOnTop;
-  if FStartupRestorePending then
-  begin
-    FStartupRestorePending := False;
+  { ATSynEdit uses Application.MainForm to measure text, even for a blank tab. }
+  if FSettings.RestoreSession then
     RestoreSession;
-    if FTabs.Count = 0 then
-      NewUntitled;
-    if FPages.ActivePageIndex >= 0 then
-      SelectTab(ActiveTab);
-  end;
+  if FTabs.Count = 0 then
+    NewUntitled
+  else
+    SelectTab(ActiveTab);
   if ParamCount > 0 then
   begin
     SetLength(Files, ParamCount);

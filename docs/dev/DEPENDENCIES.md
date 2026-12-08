@@ -9,7 +9,7 @@ used for the current verification; newer compatible releases may work.
 | --- | --- | --- |
 | Lazarus / `lazbuild` | 4.8+ | Must provide the LCL widgetset used by the target |
 | FPC | 3.2.3 | `ppcx64` and, for cross builds, the matching cross compiler |
-| TyControls | 3.99.x | Requires Int64 scrollbar ranges (`ee65c6f1` or later, verified at `ba943738`) |
+| TyControls | 3.99.0 | Verified at `c297378d` on `main`. The editor adapts the LCL-compatible `Integer` scrollbar to its 64-bit pixel range. |
 | ATSynEdit | 2.29 | `atsynedit_package` with `ATSynEdit_Scrollbar` (verified at `acc9b1a`) |
 | ATSynEdit_Ex | 2.2.2 | Lazarus package `atsynedit_ex_package` |
 | EControl | 2.3.1 | Lazarus package `econtrol_package` |

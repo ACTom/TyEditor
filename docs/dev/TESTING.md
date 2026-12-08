@@ -18,7 +18,7 @@ The runner builds and executes:
 | `tests/testmacplist.py` | Generated macOS document associations and Finder service |
 | `tests/testplugins` | Package/manifest parsing, locales, process runtime, timeouts, malformed responses, PascalScript, install/uninstall, unsafe archives and user override |
 | `tests/testtools` | External-tool storage round trip, placeholder expansion, stdin/stdout execution, large input, exit codes, timeout, cancellation and invalid configuration |
-| `tests/testsyntax` | Extended lexer registration, rule validity and filename matching |
+| `tests/testsyntax` | Lexer registration, rule validity, filename matching and Markdown rendering before and after parsing |
 | `tests/testscrollbars` | Pixel precision across Int64 ranges, viewport changes and scroll events on both axes |
 | `tests/testfindfiles` | Find-in-files engine with an explicit directory, mask and query |
 
@@ -78,6 +78,14 @@ says otherwise.
 6. Check `session.json` and `backups/` in the configuration directory.
 7. Kill the process while running; restart and verify the crash-recovery prompt
    and snapshot restore.
+8. With a saved session, disable session restore and restart. Verify that a
+   single blank tab opens and accepts typed text. Repeat with a file argument
+   and verify that the requested file becomes the active tab.
+9. Enable session restore, leave a Markdown tab active and quit. Restart and
+   open the document map with `F8`. Verify that the same tab is active and its
+   Markdown highlighting appears in both panes.
+10. On macOS, quit from the Dock with the Markdown tab active. Verify that
+    `running.marker` is removed and the next launch restores that tab directly.
 
 ### 3. Encoding and EOL
 
@@ -269,5 +277,9 @@ Lazarus.
     file with an unknown suffix, and choose **Services → Open with TyEditor**.
     Repeat with the app running and check that each file has a single tab.
     Include spaces, Unicode and `#` in a filename.
-14. On macOS, compare the Dock icon before and after launching the packaged
-    app. The blue square should keep the same margins as adjacent app icons.
+14. On macOS, keep the packaged app in the Dock, quit it, then launch it from
+    the Dock with the pointer moved away. Watch the blue square from the first
+    bounce until the main window appears. Its margins should stay constant and
+    match the adjacent icons. To catch a one-frame change, set a symbolic
+    breakpoint on `-[NSApplication setApplicationIconImage:]` before launching
+    the bundle executable. TyEditor should reach its main window with zero hits.

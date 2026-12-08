@@ -1,7 +1,9 @@
 program testsyntax;
 {$mode objfpc}{$H+}
 uses
-  Interfaces, SysUtils, ec_SyntAnal, ec_proc_lexer, usyntaxdefs;
+  {$IFDEF UNIX}cthreads,{$ENDIF}
+  Interfaces, Classes, SysUtils, Forms, Graphics, ATSynEdit, ATSynEdit_LineParts,
+  ec_SyntAnal, ec_proc_lexer, usyntaxdefs, usyntaxadapter;
 
 function Check(ACond: Boolean; const AMessage: string): Boolean;
 begin
@@ -18,6 +20,66 @@ begin
   for i := 0 to An.TokenRules.Count - 1 do
     if An.TokenRules[i].DisplayName = AName then
       Exit(An.TokenRules[i]);
+end;
+
+procedure CheckRestoredMarkdown(ALexer: TecSyntAnalyzer);
+const
+  Sample = '**restored**';
+var
+  Form: TForm;
+  Editor: TATSynEdit;
+  Adapter: TEditorSyntaxAdapter;
+  Deadline: QWord;
+
+  procedure CheckLine(ALine: Integer; AExpectBold: Boolean);
+  var
+    Parts: TATLineParts;
+    ColorAfter, Color: TColor;
+    Styles: TFontStyles;
+  begin
+    if not Check(Editor.DoCalcLineHiliteEx(ALine, Parts, clWhite, ColorAfter, False),
+      'restored Markdown line exists') then Halt(6);
+    if not Check((Parts[0].Len = Length(Sample)) and
+      (((Parts[0].FontStyles and afsFontBold) <> 0) = AExpectBold),
+      'restored Markdown must be readable before parsing and bold afterwards') then Halt(6);
+    if not AExpectBold then
+    begin
+      Color := clWhite;
+      Adapter.OnEditorCalcPosColor(Editor, 1, ALine, Color, True);
+      if not Check(Color = clWhite, 'pending line must keep its background') then Halt(6);
+      Styles := [fsItalic];
+      Adapter.OnEditorCalcPosForeground(Editor, 1, ALine, Color, Styles);
+      if not Check((Color = clNone) and (Styles = []), 'pending caret must have the default style') then Halt(6);
+    end;
+  end;
+
+begin
+  if not Check(ALexer <> nil, 'Markdown lexer is available') then Halt(6);
+  Application.Initialize;
+  Application.CreateForm(TForm, Form);
+  Editor := TATSynEdit.Create(Form);
+  Editor.Parent := Form;
+  Adapter := TEditorSyntaxAdapter.Create(Form);
+  Adapter.AddEditor(Editor);
+  try
+    Editor.Text := Sample;
+    Adapter.Lexer := ALexer;
+    Editor.DoEventChange(0);
+    { The first paint can run before the parser's synchronized buffer update. }
+    CheckLine(0, False);
+    Deadline := GetTickCount64 + 5000;
+    while ((Adapter.Buffer.Count = 0) or Adapter.IsParsingBusy) and
+      (GetTickCount64 < Deadline) do
+      CheckSynchronize(10);
+    CheckLine(0, True);
+
+    Editor.Text := Sample + LineEnding + Sample + LineEnding + Sample;
+    CheckLine(1, False);
+    CheckLine(2, False);
+  finally
+    Adapter.AddEditor(nil);
+    Form.Free;
+  end;
 end;
 
 var
@@ -83,6 +145,15 @@ begin
     begin
       An := Lexer_FindForFilename(Manager, Files[i]);
       if not Check(An <> nil, 'no filename match for ' + Files[i]) then Halt(4);
+    end;
+    try
+      CheckRestoredMarkdown(Manager.FindAnalyzer('Markdown'));
+    except
+      on E: Exception do
+      begin
+        WriteLn('FAIL: restored Markdown: ', E.ClassName, ': ', E.Message);
+        Halt(6);
+      end;
     end;
   finally
     Manager.Free;

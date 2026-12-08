@@ -85,7 +85,7 @@ type
 implementation
 
 uses
-  ueditorscrollbars;
+  ueditorscrollbars, usyntaxadapter;
 
 constructor TSplitView.Create(AOwner: TComponent; AHost: TWinControl;
   ASettings: TAppSettings);
@@ -138,7 +138,7 @@ begin
   FEditor.OptBorderFocusedActive := False;
   FEditor.OptUnprintedEof := False;
 
-  FAdapter := TATAdapterEControl.Create(Self);
+  FAdapter := TEditorSyntaxAdapter.Create(Self);
   FAdapter.AddEditor(FEditor);
 
   FVisible := False;

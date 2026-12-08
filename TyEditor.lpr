@@ -8,7 +8,11 @@ uses
   {$IFDEF LCLCocoa}umacfiles,{$ENDIF}
   umain;
 
+{ On Cocoa, AppKit reads the Dock icon from the bundle. Linking MAINICON here
+  would make Application.Initialize replace it with the generic icon. }
+{$IFNDEF LCLCocoa}
 {$R *.res}
+{$ENDIF}
 
 begin
   RequireDerivedFormResource := False;

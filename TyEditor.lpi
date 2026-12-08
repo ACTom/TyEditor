@@ -23,11 +23,11 @@
       <UseVersionInfo Value="True"/>
       <MajorVersionNr Value="0"/>
       <MinorVersionNr Value="2"/>
-      <RevisionNr Value="2"/>
+      <RevisionNr Value="3"/>
       <BuildNr Value="0"/>
       <Language Value="0409"/>
       <CharSet Value="04B0"/>
-      <StringTable ProductName="TyEditor" ProductVersion="0.2.2" FileDescription="TyEditor" LegalCopyright="Copyright (c) TyEditor contributors"/>
+      <StringTable ProductName="TyEditor" ProductVersion="0.2.3" FileDescription="TyEditor" LegalCopyright="Copyright (c) TyEditor contributors"/>
     </VersionInfo>
     <BuildModes Active="Default">
       <Item Name="Default" Default="True"/>
@@ -261,6 +261,10 @@
         <IsPartOfProject Value="True"/>
         <UsageCount Value="20"/>
         <IsVisibleTab Value="True"/>
+      </Unit>
+      <Unit>
+        <Filename Value="src/syntax/usyntaxadapter.pas"/>
+        <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
         <Filename Value="src/syntax/usyntaxdefs.pas"/>

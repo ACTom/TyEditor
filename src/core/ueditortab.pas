@@ -60,7 +60,7 @@ procedure ApplyEditorViewOptions(AEditor: TATSynEdit; const ASettings: TAppSetti
 implementation
 
 uses
-  ATStringProc, uencoding, ueditorscrollbars;
+  ATStringProc, uencoding, ueditorscrollbars, usyntaxadapter;
 
 procedure ApplyEditorViewOptions(AEditor: TATSynEdit; const ASettings: TAppSettings);
 begin
@@ -127,7 +127,7 @@ begin
   else
     FEditor.Strings.Endings := DefaultEol;
 
-  FAdapter := TATAdapterEControl.Create(AOwner);
+  FAdapter := TEditorSyntaxAdapter.Create(AOwner);
   FAdapter.AddEditor(FEditor);
 
   ApplySettings;
