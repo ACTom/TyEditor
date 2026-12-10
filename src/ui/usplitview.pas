@@ -56,7 +56,7 @@ type
     procedure BarMouseUp(Sender: TObject; Button: TMouseButton;
       Shift: TShiftState; X, Y: Integer);
     procedure SourceChanged(Sender: TObject; AChange: TATLineChangeKind;
-      ALine, ACount: SizeInt);
+      ALine, ACount, ALineCount: SizeInt);
     procedure SyncQueued(Data: PtrInt);
     procedure ApplySourceChange;
     procedure AttachSource(ATab: TEditorTab);
@@ -395,7 +395,7 @@ begin
 end;
 
 procedure TSplitView.SourceChanged(Sender: TObject; AChange: TATLineChangeKind;
-  ALine, ACount: SizeInt);
+  ALine, ACount, ALineCount: SizeInt);
 begin
   if FSyncing or (not FVisible) or (Sender <> FSourceStrings) then Exit;
   if FPending then
