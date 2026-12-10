@@ -26,7 +26,7 @@ type
     mcWrap, mcWhitespace, mcNumbers, mcFolding, mcMinimap, mcMicromap,
     mcZoomIn, mcZoomOut, mcZoomReset, mcFullScreen, mcAlwaysOnTop,
     mcRuler, mcBookmarkMargin, mcSplitView, mcPinTab,
-    mcResults, mcThemeDark,
+    mcResults, mcThemeDark, mcToolbar, mcCustomizeToolbar,
     mcMacroRecord, mcMacroPlay, mcMacroPlayN, mcMacroSave, mcMacroLoad,
     mcMacroManager, mcMacroPlayBound,
     mcManageTools, mcReloadTools,

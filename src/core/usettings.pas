@@ -16,6 +16,7 @@ type
     FLanguageIndent: TStringList;
     FEncodingByFile: TStringList;
     FShortcuts: TStringList;
+    FToolbarItems: TStringList;
   public
     FontName: string;
     FontSize: Integer;
@@ -51,6 +52,11 @@ type
     ShowFolding: Boolean;
     ShowMinimap: Boolean;
     ShowMicromap: Boolean;
+    ShowToolbar: Boolean;
+    ToolbarCustomized: Boolean;
+    ToolbarIconSet: string;
+    ToolbarDisplay: string;
+    ToolbarIconSize: Integer;
     RestoreSession: Boolean;
     AutoSnapshotSec: Integer;
     BackupDir: string;
@@ -82,7 +88,9 @@ type
     constructor Create;
     destructor Destroy; override;
     procedure Load;
+    procedure LoadFromFile(const AFileName: string);
     procedure Save;
+    procedure SaveToFile(const AFileName: string);
     procedure AddRecent(const AFileName: string);
     procedure AddEncoding(const AName: string);
     function EncodingForFile(const AFileName: string): string;
@@ -93,6 +101,7 @@ type
     property LanguageIndent: TStringList read FLanguageIndent;
     property EncodingByFile: TStringList read FEncodingByFile;
     property Shortcuts: TStringList read FShortcuts;
+    property ToolbarItems: TStringList read FToolbarItems;
   end;
 
 implementation
@@ -106,6 +115,7 @@ begin
   FLanguageIndent := TStringList.Create;
   FEncodingByFile := TStringList.Create;
   FShortcuts := TStringList.Create;
+  FToolbarItems := TStringList.Create;
   FontName := 'DejaVu Sans Mono';
   FontSize := 11;
   FontLigatures := False;
@@ -144,6 +154,11 @@ begin
   ShowFolding := True;
   ShowMinimap := False;
   ShowMicromap := False;
+  ShowToolbar := True;
+  ToolbarCustomized := False;
+  ToolbarIconSet := 'lucide';
+  ToolbarDisplay := 'icon';
+  ToolbarIconSize := 16;
   RestoreSession := True;
   AutoSnapshotSec := 30;
   BackupDir := '';
@@ -182,10 +197,16 @@ begin
   FLanguageIndent.Free;
   FEncodingByFile.Free;
   FShortcuts.Free;
+  FToolbarItems.Free;
   inherited;
 end;
 
 procedure TAppSettings.Load;
+begin
+  LoadFromFile(SettingsFileName);
+end;
+
+procedure TAppSettings.LoadFromFile(const AFileName: string);
 var
   Data: TJSONData;
   Obj: TJSONObject;
@@ -195,7 +216,7 @@ var
   i: Integer;
   S: string;
 begin
-  if not ReadTextFileSafe(SettingsFileName, S) then Exit;
+  if not ReadTextFileSafe(AFileName, S) then Exit;
   try
     Data := GetJSON(S);
     try
@@ -276,6 +297,28 @@ begin
       ShowFolding := JsonBool(Obj, 'show_folding', ShowFolding);
       ShowMinimap := JsonBool(Obj, 'show_minimap', ShowMinimap);
       ShowMicromap := JsonBool(Obj, 'show_micromap', ShowMicromap);
+      ShowToolbar := JsonBool(Obj, 'show_toolbar', ShowToolbar);
+      ToolbarIconSet := Trim(JsonStr(Obj, 'toolbar_icon_set', ToolbarIconSet));
+      if ToolbarIconSet = '' then
+        ToolbarIconSet := 'lucide';
+      ToolbarDisplay := LowerCase(Trim(JsonStr(Obj, 'toolbar_display', ToolbarDisplay)));
+      if (ToolbarDisplay <> 'icon') and (ToolbarDisplay <> 'text') and
+         (ToolbarDisplay <> 'text-beside-icon') and (ToolbarDisplay <> 'text-under-icon') then
+        ToolbarDisplay := 'icon';
+      ToolbarIconSize := JsonInt(Obj, 'toolbar_icon_size', ToolbarIconSize);
+      if (ToolbarIconSize <> 16) and (ToolbarIconSize <> 20) and (ToolbarIconSize <> 24) then
+        ToolbarIconSize := 16;
+      FToolbarItems.Clear;
+      ToolbarCustomized := False;
+      V := Obj.Find('toolbar_items');
+      if V is TJSONArray then
+      begin
+        ToolbarCustomized := True;
+        Arr := TJSONArray(V);
+        for i := 0 to Arr.Count - 1 do
+          if Arr.Items[i].JSONType = jtString then
+            FToolbarItems.Add(Arr.Items[i].AsString);
+      end;
       RestoreSession := JsonBool(Obj, 'restore_session', RestoreSession);
       AutoSnapshotSec := JsonInt(Obj, 'auto_snapshot_sec', AutoSnapshotSec);
       BackupDir := JsonStr(Obj, 'backup_dir', BackupDir);
@@ -324,6 +367,11 @@ begin
 end;
 
 procedure TAppSettings.Save;
+begin
+  SaveToFile(SettingsFileName);
+end;
+
+procedure TAppSettings.SaveToFile(const AFileName: string);
 var
   Obj, Obj2: TJSONObject;
   Arr: TJSONArray;
@@ -378,6 +426,17 @@ begin
     Obj.Add('show_folding', ShowFolding);
     Obj.Add('show_minimap', ShowMinimap);
     Obj.Add('show_micromap', ShowMicromap);
+    Obj.Add('show_toolbar', ShowToolbar);
+    Obj.Add('toolbar_icon_set', ToolbarIconSet);
+    Obj.Add('toolbar_display', ToolbarDisplay);
+    Obj.Add('toolbar_icon_size', ToolbarIconSize);
+    if ToolbarCustomized then
+    begin
+      Arr := TJSONArray.Create;
+      for i := 0 to FToolbarItems.Count - 1 do
+        Arr.Add(FToolbarItems[i]);
+      Obj.Add('toolbar_items', Arr);
+    end;
     Obj.Add('restore_session', RestoreSession);
     Obj.Add('auto_snapshot_sec', AutoSnapshotSec);
     Obj.Add('backup_dir', BackupDir);
@@ -414,7 +473,7 @@ begin
     for i := 0 to FRecent.Count - 1 do
       Arr.Add(FRecent[i]);
     Obj.Add('recent', Arr);
-    AtomicWriteString(SettingsFileName, Obj.FormatJSON);
+    AtomicWriteString(AFileName, Obj.FormatJSON);
   finally
     Obj.Free;
   end;

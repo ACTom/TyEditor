@@ -78,7 +78,8 @@ begin
   { Cocoa copies the application menu and cannot update its shortcuts live. }
   Result := (AID = ShortcutCommandID(mcAbout)) or
     (AID = ShortcutCommandID(mcPreferences)) or
-    (AID = ShortcutCommandID(mcKeyboardShortcuts));
+    (AID = ShortcutCommandID(mcKeyboardShortcuts)) or
+    (AID = ShortcutCommandID(mcCustomizeToolbar));
 end;
 {$ENDIF}
 

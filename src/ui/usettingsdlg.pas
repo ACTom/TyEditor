@@ -11,7 +11,7 @@ uses
   tyControls.TyLabel, tyControls.Edit, tyControls.CheckBox, tyControls.Button,
   tyControls.ComboBox, tyControls.SpinEdit, tyControls.FontComboBox,
   tyControls.Dialogs.Font, tyControls.Dialogs.SelectPath,
-  usettings, uencoding, utranslation, ucolorscheme, uutils;
+  usettings, uencoding, utranslation, ucolorscheme, utoolbar, uutils;
 
 type
   TSettingsForm = class(TTyForm)
@@ -27,7 +27,7 @@ type
     FEncodingChoices: TEncodingChoiceArray;
 
     FLangCombo, FThemeCombo, FEncodingCombo, FEolCombo, FColorSchemeCombo,
-    FNumberMode: TTyComboBox;
+    FNumberMode, FToolbarDisplayCombo, FToolbarIconSizeCombo: TTyComboBox;
     FFontCombo, FPrintFontCombo: TTyFontComboBox;
     FBackupDirEdit: TTyEdit;
     FDefaultBackupDir: string;
@@ -36,7 +36,7 @@ type
     FFontSize, FTabSize, FSnapshot, FRecentMax, FPrintFontSize: TTySpinEdit;
     FMarginLeft, FMarginTop, FMarginRight, FMarginBottom: TTySpinEdit;
     FTabSpaces, FWordWrap, FWhitespace, FNumbers, FCurLine, FIndentGuides, FFolding,
-    FRuler, FBookmarkMargin, FMinimap, FMicromap,
+    FRuler, FBookmarkMargin, FMinimap, FMicromap, FShowToolbar,
     FTrimTrailing, FForceFinal, FRestore, FDarkMode, FSingleInstance, FAlwaysOnTop,
     FLigatures, FAutoIndent, FAutoPair, FSmoothScroll,
     FCaretBlink, FPrintSelectionOnly, FPrintSyntaxHighlighting, FPrintLineNumbers,
@@ -62,6 +62,8 @@ type
     procedure DoBackupBrowse(Sender: TObject);
     procedure DoBackupDefault(Sender: TObject);
     procedure DoRestoreDefaults(Sender: TObject);
+    procedure DoToolbarDisplayChange(Sender: TObject);
+    procedure SelectToolbarAppearance(const ADisplay: string; AIconSize: Integer);
   public
     constructor Create(AOwner: TComponent; ASettings: TAppSettings);
     destructor Destroy; override;
@@ -256,6 +258,7 @@ procedure TSettingsForm.BuildAppearancePage;
 var
   P: TTyScrollBox;
   Names: TStringList;
+  i: Integer;
 begin
   P := FPages[1];
   AddLabel(P, 16, 16, 100, Tr('Font family:'));
@@ -283,6 +286,61 @@ begin
   end;
   FColorSchemeCombo.ItemIndex := FColorSchemeCombo.Items.IndexOf(FSettings.ColorScheme);
   if FColorSchemeCombo.ItemIndex < 0 then FColorSchemeCombo.ItemIndex := 0;
+
+  FShowToolbar := AddCheck(P, 16, 148, 320, Tr('Show toolbar'), FSettings.ShowToolbar);
+
+  AddLabel(P, 16, 188, 200, Tr('Toolbar display:'));
+  FToolbarDisplayCombo := AddCombo(P, 220, 184, 220);
+  FToolbarDisplayCombo.Items.Add(Tr('Icons only'));
+  FToolbarDisplayCombo.Items.Add(Tr('Text only'));
+  FToolbarDisplayCombo.Items.Add(Tr('Text beside icons'));
+  FToolbarDisplayCombo.Items.Add(Tr('Text under icons'));
+  FToolbarDisplayCombo.OnChange := @DoToolbarDisplayChange;
+
+  AddLabel(P, 16, 228, 200, Tr('Toolbar icon size:'));
+  FToolbarIconSizeCombo := AddCombo(P, 220, 224, 120);
+  for i := 0 to High(ToolbarIconSizes) do
+    FToolbarIconSizeCombo.Items.Add(Format('%d px', [ToolbarIconSizes[i]]));
+
+  SelectToolbarAppearance(FSettings.ToolbarDisplay, FSettings.ToolbarIconSize);
+end;
+
+procedure TSettingsForm.SelectToolbarAppearance(const ADisplay: string;
+  AIconSize: Integer);
+const
+  DisplayIDs: array[0..3] of string = (
+    ToolbarDisplayIcon,
+    ToolbarDisplayText,
+    ToolbarDisplayTextBeside,
+    ToolbarDisplayTextUnder
+  );
+var
+  Mode: string;
+  SizePx, i: Integer;
+begin
+  Mode := NormalizeToolbarDisplay(ADisplay);
+  SizePx := NormalizeToolbarIconSize(AIconSize);
+  FToolbarDisplayCombo.ItemIndex := 0;
+  for i := Low(DisplayIDs) to High(DisplayIDs) do
+    if DisplayIDs[i] = Mode then
+    begin
+      FToolbarDisplayCombo.ItemIndex := i;
+      Break;
+    end;
+  FToolbarIconSizeCombo.ItemIndex := 0;
+  for i := Low(ToolbarIconSizes) to High(ToolbarIconSizes) do
+    if ToolbarIconSizes[i] = SizePx then
+    begin
+      FToolbarIconSizeCombo.ItemIndex := i;
+      Break;
+    end;
+  DoToolbarDisplayChange(nil);
+end;
+
+procedure TSettingsForm.DoToolbarDisplayChange(Sender: TObject);
+begin
+  if (FToolbarDisplayCombo <> nil) and (FToolbarIconSizeCombo <> nil) then
+    FToolbarIconSizeCombo.Enabled := FToolbarDisplayCombo.ItemIndex <> 1;
 end;
 
 procedure TSettingsForm.BuildEditorPage;
@@ -464,6 +522,8 @@ begin
     FLigatures.Checked := D.FontLigatures;
     Index := FColorSchemeCombo.Items.IndexOf(D.ColorScheme);
     if Index >= 0 then FColorSchemeCombo.ItemIndex := Index;
+    FShowToolbar.Checked := D.ShowToolbar;
+    SelectToolbarAppearance(D.ToolbarDisplay, D.ToolbarIconSize);
 
     FTabSize.Value := D.TabSize;
     FTabSpaces.Checked := D.TabSpaces;
@@ -569,6 +629,19 @@ begin
   FSettings.ShowBookmarkMargin := FBookmarkMargin.Checked;
   FSettings.ShowMinimap := FMinimap.Checked;
   FSettings.ShowMicromap := FMicromap.Checked;
+  FSettings.ShowToolbar := FShowToolbar.Checked;
+  case FToolbarDisplayCombo.ItemIndex of
+    1: FSettings.ToolbarDisplay := ToolbarDisplayText;
+    2: FSettings.ToolbarDisplay := ToolbarDisplayTextBeside;
+    3: FSettings.ToolbarDisplay := ToolbarDisplayTextUnder;
+  else
+    FSettings.ToolbarDisplay := ToolbarDisplayIcon;
+  end;
+  if (FToolbarIconSizeCombo.ItemIndex >= Low(ToolbarIconSizes)) and
+     (FToolbarIconSizeCombo.ItemIndex <= High(ToolbarIconSizes)) then
+    FSettings.ToolbarIconSize := ToolbarIconSizes[FToolbarIconSizeCombo.ItemIndex]
+  else
+    FSettings.ToolbarIconSize := DefaultToolbarIconSize;
   FSettings.TrimTrailingSpaces := FTrimTrailing.Checked;
   FSettings.ForceFinalEol := FForceFinal.Checked;
   FSettings.RecentMax := FRecentMax.Value;

@@ -21,7 +21,7 @@ type
     FWrapItem, FWhitespaceItem, FNumbersItem, FFoldingItem: TMenuItem;
     FRulerItem, FBookmarkMarginItem, FSplitViewItem: TMenuItem;
     FMinimapItem, FMicromapItem, FAlwaysOnTopItem, FThemeDarkItem: TMenuItem;
-    FResultsItem, FMacroRecordItem, FPluginMenu: TMenuItem;
+    FResultsItem, FToolbarItem, FMacroRecordItem, FPluginMenu: TMenuItem;
     FToolsMenu: TMenuItem;
     FSettingsMenu: TMenuItem;
     function AddItem(AParent: TMenuItem; const ACaption: string;
@@ -53,6 +53,7 @@ type
     property AlwaysOnTopItem: TMenuItem read FAlwaysOnTopItem;
     property ThemeDarkItem: TMenuItem read FThemeDarkItem;
     property ResultsItem: TMenuItem read FResultsItem;
+    property ToolbarItem: TMenuItem read FToolbarItem;
     property MacroRecordItem: TMenuItem read FMacroRecordItem;
     property PluginMenu: TMenuItem read FPluginMenu;
     property ToolsMenu: TMenuItem read FToolsMenu;
@@ -229,6 +230,8 @@ begin
   AddItem(M, 'Clear All Bookmarks', 0, mcClearBookmarks);
 
   M := AddSub(FMainMenu.Items, '&View');
+  FToolbarItem := AddItem(M, '&Toolbar', 0, mcToolbar);
+  AddSep(M);
   FWrapItem := AddItem(M, '&Word Wrap', 0, mcWrap);
   FWhitespaceItem := AddItem(M, 'Show &Whitespace', 0, mcWhitespace);
   FNumbersItem := AddItem(M, '&Line Numbers', 0, mcNumbers);
@@ -286,10 +289,12 @@ begin
   AddSep(FSettingsMenu);
   AddItem(FSettingsMenu, '&Preferences...', SC(VK_OEM_COMMA, [ssMeta]), mcPreferences);
   AddItem(FSettingsMenu, '&Keyboard Shortcuts...', SC(Ord('K'), [ssMeta, ssAlt]), mcKeyboardShortcuts);
+  AddItem(FSettingsMenu, 'Customize &Toolbar...', 0, mcCustomizeToolbar);
   {$ELSE}
   FSettingsMenu := AddSub(FMainMenu.Items, 'S&ettings');
   AddItem(FSettingsMenu, '&Preferences...', SC(Ord('P'), [ssCtrl, ssAlt]), mcPreferences);
   AddItem(FSettingsMenu, '&Keyboard Shortcuts...', 0, mcKeyboardShortcuts);
+  AddItem(FSettingsMenu, 'Customize &Toolbar...', 0, mcCustomizeToolbar);
   M := AddSub(FMainMenu.Items, '&Help');
   AddItem(M, '&About TyEditor', 0, mcAbout);
   {$ENDIF}

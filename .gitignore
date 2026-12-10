@@ -16,6 +16,7 @@
 /tests/testprint
 /tests/testscrollbars
 /tests/testsyntax
+/tests/testtoolbar
 /tests/testplugins
 /tests/*.exe
 /tests/testtools

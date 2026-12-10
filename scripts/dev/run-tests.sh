@@ -26,7 +26,7 @@ run_test() {
   "$ROOT/tests/$name" "$@"
 }
 
-for test in testencoding testfindasync testkeys testplugins testprint testscrollbars testsyntax testtools; do
+for test in testencoding testfindasync testkeys testplugins testprint testscrollbars testsyntax testtoolbar testtools; do
   build_test "$test"
 done
 build_test testfindfiles
@@ -40,6 +40,7 @@ run_test testplugins
 run_test testprint
 run_test testscrollbars
 run_test testsyntax
+run_test testtoolbar
 run_test testtools
 run_test testfindfiles "$ROOT" '*.pas' TyEditor
 

@@ -263,6 +263,26 @@
         <IsVisibleTab Value="True"/>
       </Unit>
       <Unit>
+        <Filename Value="src/core/utoolbar.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UsageCount Value="20"/>
+      </Unit>
+      <Unit>
+        <Filename Value="src/ui/utoolbaricons.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UsageCount Value="20"/>
+      </Unit>
+      <Unit>
+        <Filename Value="src/ui/utoolbarview.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UsageCount Value="20"/>
+      </Unit>
+      <Unit>
+        <Filename Value="src/ui/utoolbardlg.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UsageCount Value="20"/>
+      </Unit>
+      <Unit>
         <Filename Value="src/syntax/usyntaxadapter.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>

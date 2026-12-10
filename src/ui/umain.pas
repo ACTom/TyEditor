@@ -11,7 +11,7 @@ uses
   tyControls.Controller, tyControls.Form, tyControls.BuiltinThemes,
   tyControls.PageControl, tyControls.TabSheet, tyControls.StatusBar,
   tyControls.Menu, tyControls.Panel, tyControls.ListBox, tyControls.TyLabel,
-  tyControls.Dialogs,
+  tyControls.Dialogs, tyControls.Hint,
   ATSynEdit, ATSynEdit_Carets, ATSynEdit_Commands, ATSynEdit_Globals,
   ATSynEdit_Keymap, ATSynEdit_Bookmarks, ATSynEdit_Adapter_EControl, ATStringProc,
   ec_SyntAnal,
@@ -19,6 +19,7 @@ uses
   ufind, ufindfilesdlg, utranslation, usettingsdlg, ushortcutsdlg, ucolorscheme,
   umacromanager, ubookmarklist, usingleinstance, ucolorschemeeditor, uplatform,
   usplitview, uresults, ustatus, ucommands, umenubuilder,
+  utoolbar, utoolbarview, utoolbardlg,
   upluginapi, upluginmanager, upluginmanagerdlg, upluginoptionsdlg, upluginrun,
   upluginruntime, utools, utoolmanagerdlg, utoolrun, ukeybindings,
   ueditorkeymap, uprint, uprintstyles, uprintsetupdlg, uprintpreview;
@@ -45,6 +46,8 @@ type
     FSurface: TTyFormSurface;
     FTitleBar: TTyTitleBar;
     FMenuBar: TTyMenuBar;
+    FAppHint: TTyHint;
+    FToolbarView: TToolbarView;
     FPages: TTyPageControl;
     FBottomHost: TTyPanel;
     FStatusView: TStatusView;
@@ -52,7 +55,7 @@ type
     FMainMenu: TMainMenu;
     FRecentMenu, FConvertMenu, FReloadEncMenu, FRecentEncMenu, FEolMenu, FLanguageMenu: TMenuItem;
     FWrapItem, FWhitespaceItem, FNumbersItem, FFoldingItem, FMinimapItem,
-    FMicromapItem, FAlwaysOnTopItem, FResultsItem, FThemeDarkItem,
+    FMicromapItem, FAlwaysOnTopItem, FResultsItem, FToolbarItem, FThemeDarkItem,
     FRulerItem, FBookmarkMarginItem, FSplitViewItem, FThemeMenu, FColorSchemeMenu,
     FMacroRecordItem: TMenuItem;
     FThemeNames, FColorSchemeNames: TStringList;
@@ -95,6 +98,14 @@ type
     procedure BuildChrome;
     procedure LoadAppIcon;
     procedure BuildMenu;
+    procedure BuildToolbar;
+    procedure RebuildToolbar;
+    procedure RefreshToolbarHints;
+    procedure UpdateToolbarState;
+    function ToolbarCommandCatalog: TToolbarCommandInfoArray;
+    procedure QueryToolbarState(ACommand: TMenuCmd; out AState: TToolbarCommandState);
+    procedure ToolbarCustomizeClick(Sender: TObject);
+    procedure ToolbarHideClick(Sender: TObject);
     procedure BuildBottomPanel;
     function AddItem(AParent: TMenuItem; const ACaption: string;
       AShortCut: TShortCut; ACommand: TMenuCmd; AChecked: Boolean = False;
@@ -202,6 +213,7 @@ type
       var AllowClose: Boolean);
     procedure PageReorder(Sender: TObject; AFromIndex, AToIndex: Integer);
 
+    procedure ExecuteMenuCommand(ACmd: TMenuCmd);
     procedure MenuClick(Sender: TObject);
     procedure RecentClick(Sender: TObject);
     procedure EncodingConvertClick(Sender: TObject);
@@ -244,6 +256,7 @@ type
     procedure ToggleMinimap;
     procedure ToggleMicromap;
     procedure ToggleResults;
+    procedure ToggleToolbar;
     procedure ToggleSplitView;
     procedure TogglePinActive;
     procedure ImportColorScheme;
@@ -278,6 +291,7 @@ type
     procedure ShowAbout;
     procedure ShowPreferences;
     procedure ShowKeyboardShortcuts;
+    procedure ShowCustomizeToolbar;
     procedure ShowPageSetup;
     procedure ShowPrintPreview;
     procedure PrintDocument;
@@ -359,6 +373,7 @@ begin
 
   BuildChrome;
   BuildMenu;
+  BuildToolbar;
   FEditorKeymap := CreateManagedEditorKeymap;
   RebuildOpenTabsMenu;
   BuildBottomPanel;
@@ -403,6 +418,8 @@ begin
     FSessionTimer.Enabled := False;
   if FSplitView <> nil then
     FreeAndNil(FSplitView);
+  if FToolbarView <> nil then
+    FreeAndNil(FToolbarView);
   if FFindForm <> nil then FreeAndNil(FFindForm);
   if FFindFilesForm <> nil then FreeAndNil(FFindFilesForm);
   if FBookmarkForm <> nil then FreeAndNil(FBookmarkForm);
@@ -469,6 +486,7 @@ begin
   else
     TyDefaultController.Mode := 'light';
   ApplyChromeTheme(TyDefaultController);
+  FAppHint := TTyHint.Create(Self);
   ApplyFormStayOnTop(Self, FSettings.AlwaysOnTop);
 
   FSurface := TTyFormSurface.Create(Self);
@@ -596,6 +614,7 @@ begin
     FAlwaysOnTopItem := B.AlwaysOnTopItem;
     FThemeDarkItem := B.ThemeDarkItem;
     FResultsItem := B.ResultsItem;
+    FToolbarItem := B.ToolbarItem;
     FMacroRecordItem := B.MacroRecordItem;
     FPluginMenu := B.PluginMenu;
     FToolsMenu := B.ToolsMenu;
@@ -631,6 +650,7 @@ begin
   FMinimapItem.Checked := FSettings.ShowMinimap;
   FMicromapItem.Checked := FSettings.ShowMicromap;
   FThemeDarkItem.Checked := FSettings.DarkMode;
+  FToolbarItem.Checked := FSettings.ShowToolbar;
   FRulerItem.Checked := FSettings.ShowRuler;
   FBookmarkMarginItem.Checked := FSettings.ShowBookmarkMargin;
   RebuildPluginMenu;
@@ -652,6 +672,104 @@ begin
   end;
   FShortcutsReady := True;
 end;
+
+function TMainForm.ToolbarCommandCatalog: TToolbarCommandInfoArray;
+var
+  Extra: TMenuItem;
+begin
+  Extra := nil;
+  {$IFDEF LCLCocoa}
+  Extra := FSettingsMenu;
+  {$ENDIF}
+  Result := CollectToolbarCommands(FMainMenu, Extra, FShortcutManager);
+end;
+
+procedure TMainForm.BuildToolbar;
+begin
+  FToolbarView := TToolbarView.Create(Self, FSurface);
+  FToolbarView.OnCommand := @ExecuteMenuCommand;
+  FToolbarView.OnQueryState := @QueryToolbarState;
+  FToolbarView.OnCustomize := @ToolbarCustomizeClick;
+  FToolbarView.OnHide := @ToolbarHideClick;
+  RebuildToolbar;
+  FToolbarView.SetVisibleBelow(FSettings.ShowToolbar, FTitleBar);
+end;
+
+procedure TMainForm.RebuildToolbar;
+var
+  Items: TStringList;
+begin
+  if FToolbarView = nil then Exit;
+  Items := TStringList.Create;
+  try
+    ResolveToolbarItems(FSettings.ToolbarCustomized, FSettings.ToolbarItems, Items);
+    FToolbarView.Rebuild(Items, ToolbarCommandCatalog, FSettings.ToolbarIconSet,
+      FSettings.ToolbarDisplay, FSettings.ToolbarIconSize);
+  finally
+    Items.Free;
+  end;
+  FToolbarView.SetVisibleBelow(FSettings.ShowToolbar, FTitleBar);
+end;
+
+procedure TMainForm.RefreshToolbarHints;
+begin
+  if FToolbarView <> nil then
+    FToolbarView.RefreshHints(ToolbarCommandCatalog);
+end;
+
+procedure TMainForm.UpdateToolbarState;
+begin
+  if (FToolbarView <> nil) and (not FDestroying) then
+    FToolbarView.UpdateStates;
+end;
+
+procedure TMainForm.QueryToolbarState(ACommand: TMenuCmd;
+  out AState: TToolbarCommandState);
+var
+  Tab: TEditorTab;
+begin
+  Tab := ActiveTab;
+  AState.Enabled := (not ToolbarCommandNeedsTab(ACommand)) or (Tab <> nil);
+  AState.Checked := False;
+  case ACommand of
+    mcUndo:
+      AState.Enabled := (Tab <> nil) and (Tab.Editor <> nil) and (Tab.Editor.UndoCount > 0);
+    mcRedo:
+      AState.Enabled := (Tab <> nil) and (Tab.Editor <> nil) and (Tab.Editor.RedoCount > 0);
+    mcMacroPlay, mcMacroPlayN:
+      AState.Enabled := (Tab <> nil) and (FMacro <> nil) and (FMacro.Count > 0);
+    mcMacroSave:
+      AState.Enabled := (FMacro <> nil) and (FMacro.Count > 0);
+    mcWrap: AState.Checked := FSettings.WordWrap;
+    mcWhitespace: AState.Checked := FSettings.ShowWhitespace;
+    mcNumbers: AState.Checked := FSettings.ShowNumbers;
+    mcFolding: AState.Checked := FSettings.ShowFolding;
+    mcRuler: AState.Checked := FSettings.ShowRuler;
+    mcBookmarkMargin: AState.Checked := FSettings.ShowBookmarkMargin;
+    mcSplitView: AState.Checked := (FSplitView <> nil) and FSplitView.Visible;
+    mcPinTab: AState.Checked := (Tab <> nil) and Tab.Pinned;
+    mcMinimap: AState.Checked := FSettings.ShowMinimap;
+    mcMicromap: AState.Checked := FSettings.ShowMicromap;
+    mcFullScreen: AState.Checked := WindowState = wsFullScreen;
+    mcAlwaysOnTop: AState.Checked := FSettings.AlwaysOnTop;
+    mcThemeDark: AState.Checked := FSettings.DarkMode;
+    mcResults: AState.Checked := (FResultsView <> nil) and FResultsView.Visible;
+    mcToolbar: AState.Checked := FSettings.ShowToolbar;
+    mcMacroRecord: AState.Checked := (FMacro <> nil) and FMacro.Recording;
+  end;
+end;
+
+procedure TMainForm.ToolbarCustomizeClick(Sender: TObject);
+begin
+  ShowCustomizeToolbar;
+end;
+
+procedure TMainForm.ToolbarHideClick(Sender: TObject);
+begin
+  if FSettings.ShowToolbar then
+    ToggleToolbar;
+end;
+
 procedure TMainForm.BuildBottomPanel;
 var
   P: TTyStatusPanel;
@@ -862,6 +980,7 @@ begin
   else
     TyDefaultController.Mode := 'light';
   ApplyChromeTheme(TyDefaultController);
+  FAppHint := TTyHint.Create(Self);
   ApplyFormStayOnTop(Self, FSettings.AlwaysOnTop);
   if FFindForm <> nil then
   begin
@@ -881,6 +1000,11 @@ begin
   ApplySettingsToAll;
   if FSplitView <> nil then
     FSplitView.ApplyTheme(CurrentPalette);
+  if FToolbarView <> nil then
+  begin
+    FToolbarView.InvalidateTheme;
+    UpdateToolbarState;
+  end;
 end;
 
 procedure TMainForm.ThemeClick(Sender: TObject);
@@ -1604,6 +1728,7 @@ begin
   FContextTab.Pinned := not FContextTab.Pinned;
   FContextTab.UpdateCaption;
   RebuildOpenTabsMenu;
+  UpdateToolbarState;
 end;
 
 procedure TMainForm.TabPopupReopen(Sender: TObject);
@@ -2373,6 +2498,7 @@ procedure TMainForm.UpdateStatus;
 begin
   if FStatusView <> nil then
     FStatusView.Update(ActiveTab);
+  UpdateToolbarState;
 end;
 procedure TMainForm.EditorChanged(Sender: TObject);
 begin
@@ -2475,15 +2601,16 @@ begin
 end;
 
 procedure TMainForm.MenuClick(Sender: TObject);
+begin
+  ExecuteMenuCommand(TMenuCmd((Sender as TMenuItem).Tag));
+end;
+
+procedure TMainForm.ExecuteMenuCommand(ACmd: TMenuCmd);
 var
-  Cmd: Integer;
   Tab: TEditorTab;
-  S: string;
-  N: Integer;
   AllowClose: Boolean;
 begin
-  Cmd := (Sender as TMenuItem).Tag;
-  case TMenuCmd(Cmd) of
+  case ACmd of
     mcNew: NewUntitled;
     mcOpen: OpenFileDialog;
     mcSave: if ActiveTab <> nil then SaveTab(ActiveTab, False);
@@ -2577,6 +2704,8 @@ begin
     mcFullScreen: ToggleFullScreen;
     mcAlwaysOnTop: ToggleAlwaysOnTop;
     mcResults: ToggleResults;
+    mcToolbar: ToggleToolbar;
+    mcCustomizeToolbar: ShowCustomizeToolbar;
     mcThemeDark: ToggleTheme;
     mcMacroRecord: MacroRecord;
     mcMacroPlay: MacroPlay;
@@ -2595,6 +2724,7 @@ begin
     mcPrintPreview: ShowPrintPreview;
     mcPrint: PrintDocument;
   end;
+  UpdateToolbarState;
 end;
 
 procedure TMainForm.RecentClick(Sender: TObject);
@@ -3511,6 +3641,17 @@ begin
   else
     FBottomHost.Height := FStatusView.Height + 2;
   FResultsItem.Checked := FResultsView.Visible;
+  UpdateToolbarState;
+end;
+
+procedure TMainForm.ToggleToolbar;
+begin
+  FSettings.ShowToolbar := not FSettings.ShowToolbar;
+  if FToolbarItem <> nil then
+    FToolbarItem.Checked := FSettings.ShowToolbar;
+  if FToolbarView <> nil then
+    FToolbarView.SetVisibleBelow(FSettings.ShowToolbar, FTitleBar);
+  UpdateToolbarState;
 end;
 
 procedure TMainForm.ToggleTheme;
@@ -3566,6 +3707,7 @@ begin
   end;
   FSplitView.InvalidateStyle;
   FSplitView.Refresh(ActiveTab);
+  UpdateToolbarState;
 end;
 
 procedure TMainForm.ApplyEditorTheme(AEditor: TATSynEdit);
@@ -4195,7 +4337,23 @@ begin
     FEditorKeymap);
   try
     if Dlg.Execute then
+    begin
       FSettings.Save;
+      RefreshToolbarHints;
+    end;
+  finally
+    Dlg.Free;
+  end;
+end;
+
+procedure TMainForm.ShowCustomizeToolbar;
+var
+  Dlg: TToolbarCustomizeForm;
+begin
+  Dlg := TToolbarCustomizeForm.Create(Self, FSettings, ToolbarCommandCatalog);
+  try
+    if Dlg.Execute then
+      RebuildToolbar;
   finally
     Dlg.Free;
   end;
@@ -4233,6 +4391,9 @@ begin
       FMicromapItem.Checked := FSettings.ShowMicromap;
       FRulerItem.Checked := FSettings.ShowRuler;
       FBookmarkMarginItem.Checked := FSettings.ShowBookmarkMargin;
+      if FToolbarItem <> nil then
+        FToolbarItem.Checked := FSettings.ShowToolbar;
+      RebuildToolbar;
       FSessionTimer.Interval := FSettings.AutoSnapshotSec * 1000;
       RebuildRecentMenu;
       if not SameText(OldLang, FSettings.Language) then
