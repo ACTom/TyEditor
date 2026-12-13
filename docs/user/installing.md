@@ -10,7 +10,7 @@ Tested versions are listed in [Dependencies](../dev/DEPENDENCIES.md). You need:
 
 - Lazarus / `lazbuild` and FPC.
 - TyControls source.
-- ATSynEdit 2.29 or newer with custom scrollbar support, ATSynEdit_Ex, EControl,
+- ATSynEdit 2.30 with custom scrollbars and the extended line-change callback, ATSynEdit_Ex, EControl,
   EncConv, Printer4Lazarus and PascalScript. ATSynEdit also requires ATFlatControls.
 - Python 3 (version generation and process-runtime test fixtures).
 - Linux: Qt6 development libraries (`pkg-config --modversion Qt6Widgets`).

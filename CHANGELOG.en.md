@@ -5,6 +5,17 @@ All notable changes to **TyEditor** are documented in this file. The project use
 
 > 中文版见 [CHANGELOG.md](CHANGELOG.md).
 
+## [0.3.0] — 2026-12-13
+
+- Added a toolbar with Lucide icons. Toggle it from the View menu or right-click
+  it and choose Customize Toolbar to search for commands, add or remove buttons
+  and separators, drag them into order, and preview the layout.
+- Customize Toolbar and the Appearance preferences offer 16, 20, and 24 pixel
+  icons. Show icons alone, text alone, or labels beside or below the icons.
+  TyEditor remembers the layout and display settings between sessions.
+- The F8 document map now uses ATSynEdit 2.30's line-change notifications.
+  This release was built with TyControls at `894497a2`.
+
 ## [0.2.3] — 2026-12-09
 
 - macOS now uses the bundled Dock icon from the first frame, fixing the brief

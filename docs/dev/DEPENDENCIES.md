@@ -9,8 +9,8 @@ used for the current verification; newer compatible releases may work.
 | --- | --- | --- |
 | Lazarus / `lazbuild` | 4.8+ | Must provide the LCL widgetset used by the target |
 | FPC | 3.2.3 | `ppcx64` and, for cross builds, the matching cross compiler |
-| TyControls | 3.99.0 | Verified at `c297378d` on `main`. The editor adapts the LCL-compatible `Integer` scrollbar to its 64-bit pixel range. |
-| ATSynEdit | 2.29 | `atsynedit_package` with `ATSynEdit_Scrollbar` (verified at `acc9b1a`) |
+| TyControls | 3.99.0 | Verified at `894497a2` on `main`. Provides the toolbar, Lucide icons and LCL-compatible scrollbars. |
+| ATSynEdit | 2.30 | `atsynedit_package` at `bef1f9a`, with custom scrollbars and the extended `OnChangeEx2` callback |
 | ATSynEdit_Ex | 2.2.2 | Lazarus package `atsynedit_ex_package` |
 | EControl | 2.3.1 | Lazarus package `econtrol_package` |
 | ATFlatControls | 2.3.1 | Required by the upstream ATSynEdit package |
@@ -23,6 +23,17 @@ The project file declares `LCL`, `tycontrols`, `atsynedit_package`,
 `atsynedit_ex_package`, `econtrol_package`, `encconv_package`, `Printer4Lazarus`
 and `pascalscript`. The editor and document map use TyControls scrollbars via
 ATSynEdit's `ScrollbarImplVert` and `ScrollbarImplHorz` properties.
+
+### Building TyControls on macOS and Linux
+
+With FPC 3.2.3, the print dialogs in TyControls commit `894497a2` need
+`LCLType` for `MulDiv`. To reproduce the release, apply the included patch
+to a clean build copy of that revision before compiling the Lazarus package.
+Run this command from the TyEditor repository.
+
+```bash
+git -C /path/to/TyControls apply "$PWD/packaging/patches/tycontrols-894497a2-lcltype.patch"
+```
 
 ## Environment variables
 

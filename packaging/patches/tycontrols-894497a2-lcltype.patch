@@ -1,0 +1,9 @@
+--- a/source/print/tyControls.Print.Dialogs.pas
++++ b/source/print/tyControls.Print.Dialogs.pas
+@@ -598,3 +598,6 @@
+ uses
++  {$IFNDEF MSWINDOWS}
++  LCLType,
++  {$ENDIF}
+   {$IFDEF TyWinPrinter}
+   WinUtilPrn,
