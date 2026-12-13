@@ -159,6 +159,10 @@
         <IsVisibleTab Value="True"/>
       </Unit>
       <Unit>
+        <Filename Value="src/ui/uabout.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit>
+      <Unit>
         <Filename Value="src/ui/umain.pas"/>
         <IsPartOfProject Value="True"/>
         <UsageCount Value="20"/>

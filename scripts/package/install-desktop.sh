@@ -8,7 +8,7 @@ install -m 755 "$ROOT/dist/linux-x86_64/TyEditor" "$PREFIX/bin/tyeditor"
 rm -rf "$PREFIX/bin/data" "$PREFIX/bin/languages"
 cp -a "$ROOT/dist/linux-x86_64/data" "$PREFIX/bin/data"
 cp -a "$ROOT/dist/linux-x86_64/languages" "$PREFIX/bin/languages"
-for file in LICENSE NOTICE THIRD_PARTY_NOTICES.md; do
+for file in LICENSE NOTICE THIRD_PARTY_NOTICES.md CHANGELOG.md CHANGELOG.en.md; do
   [ -f "$ROOT/dist/linux-x86_64/$file" ] && install -m 644 "$ROOT/dist/linux-x86_64/$file" "$PREFIX/bin/$file"
 done
 install -m 644 "$ROOT/packaging/linux/tyeditor.desktop" "$PREFIX/share/applications/tyeditor.desktop"

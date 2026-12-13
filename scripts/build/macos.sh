@@ -17,11 +17,7 @@ package_app() {
   "$PYTHON" "$ROOT/packaging/macos/make-plist.py" "$APP_VERSION" > "$app/Contents/Info.plist"
   cp -R "$ROOT"/packaging/macos/*.lproj "$app/Contents/Resources/"
   cp "$ROOT/data/icons/tyeditor.icns" "$app/Contents/Resources/TyEditor.icns"
-  cp -a "$ROOT/data" "$app/Contents/Resources/data"
-  cp -a "$ROOT/languages" "$app/Contents/Resources/languages"
-  for file in LICENSE NOTICE THIRD_PARTY_NOTICES.md; do
-    [ -f "$ROOT/$file" ] && cp "$ROOT/$file" "$app/Contents/Resources/"
-  done
+  copy_runtime "$app/Contents/Resources"
   printf 'APPL????' > "$app/Contents/PkgInfo"
 }
 

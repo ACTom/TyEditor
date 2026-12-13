@@ -30,7 +30,7 @@ script flow and release checks for maintainers.
 - locates `lazbuild`, Python, TyControls and CCR paths;
 - generates `src/version.inc` from `TyEditor.lpi`;
 - builds common unit search path options;
-- copies `data/`, `languages/` and license files into the distribution.
+- copies `data/`, `languages/`, license files and both changelogs into the distribution.
 
 The scripts do not contain machine-specific paths. Add local values to the
 ignored `scripts/env.local.sh` or pass them as environment variables.
@@ -68,8 +68,9 @@ outputs.
 
 1. Update `VersionInfo` in `TyEditor.lpi` (source of truth), then run any build
    to regenerate `src/version.inc`.
-2. Update `NOTICE`, `LICENSE` or `THIRD_PARTY_NOTICES.md` if dependencies or
-   bundled data changed.
+2. Add a `## [x.y.z]` section to `CHANGELOG.md` and `CHANGELOG.en.md` for the
+   About dialog. Update `NOTICE`, `LICENSE` or `THIRD_PARTY_NOTICES.md` if
+   dependencies or bundled data changed.
 3. Run checks:
    ```bash
    ./scripts/dev/run-tests.sh

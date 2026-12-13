@@ -97,7 +97,7 @@ copy_runtime() {
   rm -rf "$dist/data" "$dist/languages"
   cp -a "$ROOT/data" "$dist/data"
   cp -a "$ROOT/languages" "$dist/languages"
-  for file in LICENSE NOTICE THIRD_PARTY_NOTICES.md; do
+  for file in LICENSE NOTICE THIRD_PARTY_NOTICES.md CHANGELOG.md CHANGELOG.en.md; do
     [ -f "$ROOT/$file" ] && cp "$ROOT/$file" "$dist/"
   done
   return 0

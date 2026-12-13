@@ -76,10 +76,10 @@ Outputs:
 | `macos-x86_64` | `dist/macos-x86_64/TyEditor.app` |
 | `macos-aarch64` | `dist/macos-aarch64/TyEditor.app` |
 
-Each target copies `data/`, `languages/`, `LICENSE`, `NOTICE` and
-`THIRD_PARTY_NOTICES.md` next to the executable (or into the macOS app bundle),
-because runtime resource discovery depends on them. `data/plugins/` is included
-in that copy.
+Each target copies `data/` (including `data/plugins/`), `languages/`, `LICENSE`,
+`NOTICE`, `THIRD_PARTY_NOTICES.md`, `CHANGELOG.md` and `CHANGELOG.en.md` next to
+the executable or into the macOS app bundle. The About dialog reads the license
+and the current version’s release notes from these files, even when offline.
 
 ## Plugin packages
 

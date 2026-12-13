@@ -13,6 +13,7 @@ The runner builds and executes:
 
 | Test | What it covers |
 | --- | --- |
+| `tests/testabout` | About dialog metadata, links, localized release notes, credits and license text |
 | `tests/testencoding` | Encoding detection and round trips |
 | `tests/testfindasync` | Asynchronous find-in-files cancellation and filters |
 | `tests/testmacplist.py` | Generated macOS document associations and Finder service |

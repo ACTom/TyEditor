@@ -318,6 +318,9 @@ var
 
 implementation
 
+uses
+  tyControls.Dialogs.About, uabout;
+
 constructor TMainForm.Create(AOwner: TComponent);
 var
   I: Integer;
@@ -354,7 +357,7 @@ begin
   end;
   FLang := EffectiveLanguage(FSettings.Language);
   SetDefaultLang(FLang, GetLanguageDir);
-  TranslateUnitResourceStringsEx('', GetLanguageDir, 'tycontrols', 'tyControls.StrConsts');
+  TranslateUnitResourceStringsEx(FLang, GetLanguageDir, 'tycontrols', 'tyControls.StrConsts');
   LoadTranslation(FLang);
   FLanguage := TLanguageManager.Create;
   FLanguage.LoadLibrary;
@@ -4069,14 +4072,18 @@ begin
 end;
 
 procedure TMainForm.ShowAbout;
+var
+  Dlg: TTyAboutDialog;
 begin
-  TyMessageDlg('TyEditor ' + TyEditorVersion + LineEnding + LineEnding +
-    Tr('A lightweight, multi-tab text editor for Linux, Windows and macOS.') +
-    LineEnding + LineEnding +
-    'Copyright (c) 2026 TyEditor contributors' + LineEnding +
-    Tr('Licensed under the Apache License 2.0.'),
-    mtInformation, [mbOK]);
+  Dlg := TTyAboutDialog.Create(Self);
+  try
+    ConfigureAboutDialog(Dlg, FLang);
+    Dlg.Execute;
+  finally
+    Dlg.Free;
+  end;
 end;
+
 procedure TMainForm.ShowPageSetup;
 var
   Dlg: TPrintSetupForm;

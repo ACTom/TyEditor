@@ -52,6 +52,8 @@ Source: "{#DistDir}\languages\*"; DestDir: "{app}\languages"; Flags: ignoreversi
 Source: "{#DistDir}\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#DistDir}\NOTICE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#DistDir}\THIRD_PARTY_NOTICES.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#DistDir}\CHANGELOG.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#DistDir}\CHANGELOG.en.md"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\TyEditor"; Filename: "{app}\{#AppExe}"

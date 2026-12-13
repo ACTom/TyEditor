@@ -26,13 +26,14 @@ run_test() {
   "$ROOT/tests/$name" "$@"
 }
 
-for test in testencoding testfindasync testkeys testplugins testprint testscrollbars testsyntax testtoolbar testtools; do
+for test in testabout testencoding testfindasync testkeys testplugins testprint testscrollbars testsyntax testtoolbar testtools; do
   build_test "$test"
 done
 build_test testfindfiles
 
 "$PYTHON" "$ROOT/tests/testmacplist.py"
 
+run_test testabout
 run_test testencoding
 run_test testfindasync
 run_test testkeys
