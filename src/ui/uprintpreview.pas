@@ -5,10 +5,10 @@ unit uprintpreview;
 interface
 
 uses
-  Classes, SysUtils, Forms, Controls, Graphics, ExtCtrls, Printers,
+  Classes, SysUtils, Math, Forms, Controls, Graphics, ExtCtrls, Printers,
   tyControls.Controller, tyControls.Form, tyControls.Panel, tyControls.ScrollBox,
-  tyControls.TyLabel, tyControls.Button, tyControls.CheckBox, tyControls.SpinEdit,
-  tyControls.FontComboBox,
+  tyControls.TyLabel, tyControls.Button, tyControls.GlyphButtons, tyControls.ComboBox, tyControls.SpinEdit,
+  uprintsetupdlg,
   uprint, usettings, utranslation;
 
 type
@@ -20,34 +20,31 @@ type
     FFullStyles, FSelectionStyles: TPrintLineStyles;
     FSelectionFirstLine: Integer;
     FLayout: TPrintLayout;
-    FTitle: string;
+    FDocument: TPrintDocument;
     FCurrent: Integer;
     FZoom: Integer;
     FBitmap: TBitmap;
     FSurface: TTyFormSurface;
     FTitleBar: TTyTitleBar;
     FImage: TImage;
-    FScroll: TScrollBox;
+    FScroll: TTyScrollBox;
     FPreviewHost: TTyPanel;
     FBar: TTyPanel;
-    FZoomGroup: TTyPanel;
     FSettingsPanel: TTyPanel;
     FSettingsScroll: TTyScrollBox;
     FSettingsFooter: TTyPanel;
     FPageLabel, FZoomLabel: TTyLabel;
-    FPrintFontCombo: TTyFontComboBox;
-    FPrintFontSize: TTySpinEdit;
-    FLineNumbers, FWrapLines, FHeader, FFooter, FSelectionOnly,
-      FPrintSyntax: TTyCheckBox;
-    FMarginLeft, FMarginTop, FMarginRight, FMarginBottom: TTySpinEdit;
-    FBtnPrev, FBtnNext, FBtnZoomOut, FBtnZoomIn, FBtnFit, FBtnPrint,
-      FBtnClose, FBtnDefaults: TTyButton;
+    FOptions: TPrintSettingsControls;
+    FPages: TTyComboBox;
+    FFrom, FTo, FCopies: TTySpinEdit;
+    FFitWidth, FUpdatingRange: Boolean;
+    FBtnPrev, FBtnNext, FBtnZoomOut, FBtnZoomIn: TTyGlyphButton;
+    FBtnFit, FBtnPrint, FBtnClose, FBtnDefaults: TTyButton;
     FOnPrint: TNotifyEvent;
-    FLoadingOptions: Boolean;
     procedure BuildUI;
     procedure BuildSettingsPanel;
-    procedure LoadOptionsFrom(ASettings: TAppSettings);
-    procedure ApplyOptionsToSettings;
+    procedure RangeChanged(Sender: TObject);
+    procedure TemplatesChanged(Sender: TObject);
     procedure OptionsChanged(Sender: TObject);
     procedure RebuildLayout;
     procedure RenderPage;
@@ -67,18 +64,26 @@ type
     constructor Create(AOwner: TComponent; ASource, ASelectionSource: TStrings;
       const AFullStyles, ASelectionStyles: TPrintLineStyles;
       ASelectionFirstLine: Integer; ASettings: TAppSettings;
-      const ATitle: string; AOnPrint: TNotifyEvent);
+      const ADocument: TPrintDocument; AOnPrint: TNotifyEvent);
     destructor Destroy; override;
+    function PrintJob: TPrintJob;
     property Layout: TPrintLayout read FLayout;
-    property PreviewTitle: string read FTitle;
+    property Document: TPrintDocument read FDocument;
   end;
 
 implementation
 
+uses
+  tyControls.GroupBox, tyControls.Icons.Lucide;
+
+const
+  SidebarMargin = 16;
+  PrintBoxWidth = 368;
+
 constructor TPrintPreviewForm.Create(AOwner: TComponent; ASource,
   ASelectionSource: TStrings; const AFullStyles,
   ASelectionStyles: TPrintLineStyles; ASelectionFirstLine: Integer;
-  ASettings: TAppSettings; const ATitle: string; AOnPrint: TNotifyEvent);
+  ASettings: TAppSettings; const ADocument: TPrintDocument; AOnPrint: TNotifyEvent);
 begin
   RequireDerivedFormResource := False;
   inherited Create(AOwner);
@@ -86,7 +91,7 @@ begin
      (Application.MainForm.FormStyle = fsStayOnTop) then
     FormStyle := fsStayOnTop;
   FSettings := ASettings;
-  FTitle := ATitle;
+  FDocument := ADocument;
   FOnPrint := AOnPrint;
   FFullStyles := AFullStyles;
   FSelectionStyles := ASelectionStyles;
@@ -110,12 +115,12 @@ begin
   Constraints.MinWidth := 900;
   Constraints.MinHeight := 620;
   Resizable := True;
-  Caption := Tr('Print Preview') + ' - ' + ATitle;
+  Caption := Tr('Print Preview') + ' - ' + ADocument.Title;
   Controller := TyDefaultController;
   FBitmap := TBitmap.Create;
   BuildUI;
   ApplyChromeTheme(TyDefaultController);
-  LoadOptionsFrom(FSettings);
+  FOptions.Load(FSettings);
   RebuildLayout;
   OnShow := @DoFitWidth;
   OnClose := @DoFormClose;
@@ -123,6 +128,7 @@ end;
 
 destructor TPrintPreviewForm.Destroy;
 begin
+  if FScroll <> nil then FScroll.OnResize := nil;
   FBitmap.Free;
   FLayout.Free;
   FSelectionLines.Free;
@@ -131,6 +137,24 @@ begin
 end;
 
 procedure TPrintPreviewForm.BuildUI;
+
+  function BarButton(X: Integer; const AIcon, AHint: string;
+    AClick: TNotifyEvent): TTyGlyphButton;
+  begin
+    Result := TTyGlyphButton.Create(Self);
+    Result.Parent := FBar;
+    Result.SetBounds(X, 11, 34, 32);
+    Result.StyleOverride := 'padding: 0;';
+    Result.Caption := AHint;
+    Result.ShowCaption := False;
+    Result.IconFont := TyLucideFont;
+    Result.GlyphName := AIcon;
+    Result.GlyphSize := 22;
+    Result.Hint := AHint;
+    Result.ShowHint := True;
+    Result.OnClick := AClick;
+  end;
+
 begin
   FSurface := TTyFormSurface.Create(Self);
   FSurface.Parent := Self;
@@ -146,23 +170,25 @@ begin
   FSettingsPanel := TTyPanel.Create(Self);
   FSettingsPanel.Parent := FSurface;
   FSettingsPanel.Align := alRight;
-  FSettingsPanel.Width := 330;
+  FSettingsPanel.Width := PrintBoxWidth + 2 * SidebarMargin;
+  FSettingsPanel.StyleOverride := PrintPanelStyle;
   BuildSettingsPanel;
 
   FPreviewHost := TTyPanel.Create(Self);
   FPreviewHost.Parent := FSurface;
   FPreviewHost.Align := alClient;
+  FPreviewHost.StyleOverride := PrintPanelStyle;
 
   FBar := TTyPanel.Create(Self);
   FBar.Parent := FPreviewHost;
   FBar.Align := alBottom;
   FBar.Height := 54;
+  FBar.StyleOverride := PrintPanelStyle;
 
-  FScroll := TScrollBox.Create(Self);
+  FScroll := TTyScrollBox.Create(Self);
   FScroll.Parent := FPreviewHost;
   FScroll.Align := alClient;
-  FScroll.BorderStyle := bsNone;
-  FScroll.Color := clGray;
+  FScroll.StyleOverride := PrintPanelStyle + ' background: #808388;';
   FScroll.OnResize := @DoScrollResize;
 
   FImage := TImage.Create(Self);
@@ -170,232 +196,191 @@ begin
   FImage.Stretch := True;
   FImage.Proportional := True;
 
-  FBtnPrev := TTyButton.Create(Self);
-  FBtnPrev.Parent := FBar;
-  FBtnPrev.SetBounds(16, 11, 34, 32);
-  FBtnPrev.Caption := '‹';
-  FBtnPrev.OnClick := @DoPrev;
+  FBtnPrev := BarButton(16, TyIconChevronLeft, Tr('Previous page'), @DoPrev);
 
   FPageLabel := TTyLabel.Create(Self);
   FPageLabel.Parent := FBar;
   FPageLabel.SetBounds(56, 15, 110, 24);
   FPageLabel.Alignment := taCenter;
 
-  FBtnNext := TTyButton.Create(Self);
-  FBtnNext.Parent := FBar;
-  FBtnNext.SetBounds(172, 11, 34, 32);
-  FBtnNext.Caption := '›';
-  FBtnNext.OnClick := @DoNext;
+  FBtnNext := BarButton(172, TyIconChevronRight, Tr('Next page'), @DoNext);
 
-  FZoomGroup := TTyPanel.Create(Self);
-  FZoomGroup.Parent := FBar;
-  FZoomGroup.Align := alRight;
-  FZoomGroup.Width := 244;
-
-  FBtnZoomOut := TTyButton.Create(Self);
-  FBtnZoomOut.Parent := FZoomGroup;
-  FBtnZoomOut.SetBounds(0, 11, 34, 32);
-  FBtnZoomOut.Caption := '−';
-  FBtnZoomOut.OnClick := @DoZoomOut;
+  FBtnZoomOut := BarButton(FBar.ClientWidth - 244, TyIconMinus, Tr('Zoom out'), @DoZoomOut);
+  FBtnZoomOut.Anchors := [akTop, akRight];
 
   FZoomLabel := TTyLabel.Create(Self);
-  FZoomLabel.Parent := FZoomGroup;
-  FZoomLabel.SetBounds(40, 15, 50, 24);
+  FZoomLabel.Parent := FBar;
+  FZoomLabel.SetBounds(FBar.ClientWidth - 204, 15, 50, 24);
+  FZoomLabel.Anchors := [akTop, akRight];
   FZoomLabel.Alignment := taCenter;
 
-  FBtnZoomIn := TTyButton.Create(Self);
-  FBtnZoomIn.Parent := FZoomGroup;
-  FBtnZoomIn.SetBounds(96, 11, 34, 32);
-  FBtnZoomIn.Caption := '+';
-  FBtnZoomIn.OnClick := @DoZoomIn;
+  FBtnZoomIn := BarButton(FBar.ClientWidth - 148, TyIconPlus, Tr('Zoom in'), @DoZoomIn);
+  FBtnZoomIn.Anchors := [akTop, akRight];
 
   FBtnFit := TTyButton.Create(Self);
-  FBtnFit.Parent := FZoomGroup;
-  FBtnFit.SetBounds(140, 11, 88, 32);
+  FBtnFit.Parent := FBar;
+  FBtnFit.SetBounds(FBar.ClientWidth - 104, 11, 88, 32);
+  FBtnFit.Anchors := [akTop, akRight];
   FBtnFit.Caption := Tr('Fit Width');
   FBtnFit.OnClick := @DoFitWidth;
 end;
 
 procedure TPrintPreviewForm.BuildSettingsPanel;
+const
+  ButtonWidth = (PrintBoxWidth - 14) div 2;
+  ContentWidth = PrintBoxWidth - 2 * PrintGroupInset;
+  Col = (ContentWidth - 14) div 2;
+  RightX = PrintGroupInset + Col + 14;
+  CopiesX = PrintGroupInset + ContentWidth - 96;
 var
-  LabelControl: TTyLabel;
+  Heading: TTyPanel;
+  Box: TTyGroupBox;
   L: TTyLabel;
 
-  function AddOptionLabel(AY: Integer; const ACaption: string): TTyLabel;
+  procedure AddLabel(X, Y, W: Integer; const ACaption: string);
   begin
-    Result := TTyLabel.Create(Self);
-    Result.Parent := FSettingsScroll;
-    Result.SetBounds(28, AY, 278, 24);
-    Result.Caption := ACaption;
+    L := TTyLabel.Create(Self);
+    L.Parent := Box;
+    L.SetBounds(X, Y, W, 20);
+    L.Caption := ACaption;
   end;
 
-  function AddOptionCheck(AY: Integer; const ACaption: string;
-    AChecked: Boolean): TTyCheckBox;
-  begin
-    Result := TTyCheckBox.Create(Self);
-    Result.Parent := FSettingsScroll;
-    Result.SetBounds(28, AY, 278, 24);
-    Result.Caption := ACaption;
-    Result.Checked := AChecked;
-    Result.OnChange := @OptionsChanged;
-  end;
-
-  function AddOptionSpin(AY: Integer; AValue, AMin, AMax: Integer): TTySpinEdit;
+  function Spin(X, Y, W, AMax: Integer): TTySpinEdit;
   begin
     Result := TTySpinEdit.Create(Self);
-    Result.Parent := FSettingsScroll;
-    Result.SetBounds(182, AY, 100, 30);
-    Result.MinValue := AMin;
+    Result.Parent := Box;
+    Result.SetBounds(X, Y, W, 30);
+    Result.MinValue := 1;
     Result.MaxValue := AMax;
-    Result.Value := AValue;
-    Result.OnChange := @OptionsChanged;
+    Result.Value := 1;
   end;
 
 begin
-  LabelControl := TTyLabel.Create(Self);
-  LabelControl.Parent := FSettingsPanel;
-  LabelControl.Align := alTop;
-  LabelControl.Height := 42;
-  LabelControl.BorderSpacing.Left := 28;
-  LabelControl.Caption := Tr('Print settings');
-  LabelControl.Font.Style := [fsBold];
-
   FSettingsFooter := TTyPanel.Create(Self);
   FSettingsFooter.Parent := FSettingsPanel;
   FSettingsFooter.Align := alBottom;
-  FSettingsFooter.Height := 62;
+  FSettingsFooter.Height := 54;
+  FSettingsFooter.StyleOverride := PrintPanelStyle;
 
   FBtnPrint := TTyButton.Create(Self);
   FBtnPrint.Parent := FSettingsFooter;
-  FBtnPrint.SetBounds(28, 15, 150, 32);
+  FBtnPrint.SetBounds(SidebarMargin, 11, ButtonWidth, 32);
   FBtnPrint.Caption := Tr('Print...');
+  FBtnPrint.Enabled := (Printer <> nil) and Printer.CanPrint;
+  if not FBtnPrint.Enabled then FBtnPrint.Caption := Tr('No printer');
   FBtnPrint.OnClick := @DoPrint;
 
   FBtnClose := TTyButton.Create(Self);
   FBtnClose.Parent := FSettingsFooter;
-  FBtnClose.SetBounds(190, 15, 100, 32);
+  FBtnClose.SetBounds(SidebarMargin + ButtonWidth + 14, 11, ButtonWidth, 32);
   FBtnClose.Caption := Tr('Close');
   FBtnClose.OnClick := @DoClose;
+
+  Heading := TTyPanel.Create(Self);
+  Heading.Parent := FSettingsPanel;
+  Heading.Align := alTop;
+  Heading.Height := 46;
+  Heading.StyleOverride := PrintPanelStyle;
+  L := TTyLabel.Create(Self);
+  L.Parent := Heading;
+  L.SetBounds(SidebarMargin, 12, PrintBoxWidth - 156, 22);
+  L.Caption := Tr('Print settings');
+  L.Font.Style := [fsBold];
+  FBtnDefaults := TTyButton.Create(Self);
+  FBtnDefaults.Parent := Heading;
+  FBtnDefaults.SetBounds(SidebarMargin + PrintBoxWidth - 142, 8, 142, 30);
+  FBtnDefaults.Caption := Tr('Restore Defaults');
+  FBtnDefaults.OnClick := @DoRestoreDefaults;
 
   FSettingsScroll := TTyScrollBox.Create(Self);
   FSettingsScroll.Parent := FSettingsPanel;
   FSettingsScroll.Align := alClient;
+  FSettingsScroll.StyleOverride := PrintPanelStyle;
 
-  L := AddOptionLabel(16, Tr('Font family:'));
-  FPrintFontCombo := TTyFontComboBox.Create(Self);
-  FPrintFontCombo.Parent := FSettingsScroll;
-  FPrintFontCombo.SetBounds(28, 40, 280, 30);
-  FPrintFontCombo.FixedPitchOnly := False;
-  FPrintFontCombo.OnChange := @OptionsChanged;
-
-  AddOptionLabel(80, Tr('Font size:'));
-  FPrintFontSize := AddOptionSpin(104, FSettings.PrintFontSize, 6, 48);
-  FPrintFontSize.Left := 28;
-
-  FLineNumbers := AddOptionCheck(148, Tr('Line numbers'), FSettings.PrintLineNumbers);
-  FWrapLines := AddOptionCheck(180, Tr('Wrap long lines'), FSettings.PrintWrapLines);
-  FHeader := AddOptionCheck(212, Tr('Print header'), FSettings.PrintHeader);
-  FFooter := AddOptionCheck(244, Tr('Print footer'), FSettings.PrintFooter);
-  FSelectionOnly := AddOptionCheck(276, Tr('Print selection only'),
-    FSettings.PrintSelectionOnly);
-  FPrintSyntax := AddOptionCheck(308, Tr('Syntax highlighting'),
-    FSettings.PrintSyntaxHighlighting);
-
-  AddOptionLabel(352, Tr('Margins (mm):'));
-  AddOptionLabel(384, Tr('Left'));
-  FMarginLeft := AddOptionSpin(380, FSettings.PrintMarginLeft, 0, 50);
-  AddOptionLabel(420, Tr('Top'));
-  FMarginTop := AddOptionSpin(416, FSettings.PrintMarginTop, 0, 50);
-  AddOptionLabel(456, Tr('Right'));
-  FMarginRight := AddOptionSpin(452, FSettings.PrintMarginRight, 0, 50);
-  AddOptionLabel(492, Tr('Bottom'));
-  FMarginBottom := AddOptionSpin(488, FSettings.PrintMarginBottom, 0, 50);
-
-  FBtnDefaults := TTyButton.Create(Self);
-  FBtnDefaults.Parent := FSettingsScroll;
-  FBtnDefaults.SetBounds(28, 546, 160, 32);
-  FBtnDefaults.Caption := Tr('Restore Defaults');
-  FBtnDefaults.OnClick := @DoRestoreDefaults;
-
+  Box := TTyGroupBox.Create(Self);
+  Box.Parent := FSettingsScroll;
+  Box.SetBounds(SidebarMargin, 0, PrintBoxWidth, 118);
+  Box.Caption := Tr('Pages and copies');
+  AddLabel(PrintGroupInset, 18, ContentWidth - 110, Tr('Pages'));
+  FPages := TTyComboBox.Create(Self);
+  FPages.Parent := Box;
+  FPages.SetBounds(PrintGroupInset, 40, ContentWidth - 110, 30);
+  FPages.Items.Add(Tr('All pages'));
+  FPages.Items.Add(Tr('Current page'));
+  FPages.Items.Add(Tr('Page range'));
+  FPages.ItemIndex := Ord(ppAll);
+  AddLabel(CopiesX, 18, 96, Tr('Copies'));
+  FCopies := Spin(CopiesX, 40, 96, 99);
+  AddLabel(PrintGroupInset, 81, 58, Tr('From'));
+  FFrom := Spin(PrintGroupInset + 62, 76, Col - 62, 1);
+  AddLabel(RightX, 81, 58, Tr('To'));
+  FTo := Spin(RightX + 62, 76, Col - 62, 1);
+  FFrom.OnChange := @RangeChanged;
+  FTo.OnChange := @RangeChanged;
+  FPages.OnChange := @RangeChanged;
+  FOptions := TPrintSettingsControls.Create(FSettingsScroll, SidebarMargin,
+    Box.Top + Box.Height + 8, PrintBoxWidth, FSelectionLines <> nil);
+  FOptions.OnChange := @OptionsChanged;
+  FOptions.OnTemplates := @TemplatesChanged;
 end;
 
-procedure TPrintPreviewForm.LoadOptionsFrom(ASettings: TAppSettings);
+function TPrintPreviewForm.PrintJob: TPrintJob;
 begin
-  FLoadingOptions := True;
+  Result := MakePrintJob(TPrintPages(FPages.ItemIndex), FLayout.PageCount,
+    FCurrent + 1, FFrom.Value, FTo.Value, FCopies.Value);
+end;
+
+procedure TPrintPreviewForm.RangeChanged(Sender: TObject);
+var
+  Job: TPrintJob;
+begin
+  if FUpdatingRange or (FLayout = nil) then Exit;
+  FUpdatingRange := True;
   try
-    FPrintFontCombo.SelectedFont := ASettings.PrintFontName;
-    FPrintFontSize.Value := ASettings.PrintFontSize;
-    FLineNumbers.Checked := ASettings.PrintLineNumbers;
-    FWrapLines.Checked := ASettings.PrintWrapLines;
-    FHeader.Checked := ASettings.PrintHeader;
-    FFooter.Checked := ASettings.PrintFooter;
-    FMarginLeft.Value := ASettings.PrintMarginLeft;
-    FMarginTop.Value := ASettings.PrintMarginTop;
-    FMarginRight.Value := ASettings.PrintMarginRight;
-    FMarginBottom.Value := ASettings.PrintMarginBottom;
-    FSelectionOnly.Enabled := FSelectionLines <> nil;
-    FSelectionOnly.Checked := ASettings.PrintSelectionOnly and FSelectionOnly.Enabled;
-    FPrintSyntax.Checked := ASettings.PrintSyntaxHighlighting;
+    FFrom.Enabled := (FPages.ItemIndex = Ord(ppRange)) and (FLayout.PageCount > 1);
+    FTo.Enabled := FFrom.Enabled;
+    if (Sender = FTo) and (FTo.Value < FFrom.Value) then FFrom.Value := FTo.Value;
+    Job := PrintJob;
+    FFrom.MaxValue := FLayout.PageCount;
+    FTo.MaxValue := FLayout.PageCount;
+    FFrom.Value := Job.FirstPage;
+    FTo.Value := Job.LastPage;
   finally
-    FLoadingOptions := False;
+    FUpdatingRange := False;
   end;
-end;
-
-procedure TPrintPreviewForm.ApplyOptionsToSettings;
-begin
-  if FPrintFontCombo.SelectedFont <> '' then
-    FSettings.PrintFontName := FPrintFontCombo.SelectedFont;
-  FSettings.PrintFontSize := FPrintFontSize.Value;
-  FSettings.PrintLineNumbers := FLineNumbers.Checked;
-  FSettings.PrintWrapLines := FWrapLines.Checked;
-  FSettings.PrintHeader := FHeader.Checked;
-  FSettings.PrintFooter := FFooter.Checked;
-  FSettings.PrintSyntaxHighlighting := FPrintSyntax.Checked;
-  FSettings.PrintMarginLeft := FMarginLeft.Value;
-  FSettings.PrintMarginTop := FMarginTop.Value;
-  FSettings.PrintMarginRight := FMarginRight.Value;
-  FSettings.PrintMarginBottom := FMarginBottom.Value;
-  if FSelectionOnly.Enabled then
-    FSettings.PrintSelectionOnly := FSelectionOnly.Checked;
 end;
 
 procedure TPrintPreviewForm.OptionsChanged(Sender: TObject);
 begin
-  if FLoadingOptions then Exit;
-  ApplyOptionsToSettings;
+  FOptions.SaveTo(FSettings);
   RebuildLayout;
+end;
+
+procedure TPrintPreviewForm.TemplatesChanged(Sender: TObject);
+begin
+  FOptions.SaveTo(FSettings);
+  FLayout.SetTemplates(FSettings.PrintHeaderText, FSettings.PrintFooterText);
+  RenderPage;
 end;
 
 procedure TPrintPreviewForm.RebuildLayout;
 var
   NewLayout: TPrintLayout;
   Options: TPrintOptions;
-  Source: TStringList;
-  SourceStyles: TPrintLineStyles;
-  FirstLine, LastLine: Integer;
 begin
   Options := PrintOptionsFromSettings(FSettings);
-  if FSelectionOnly.Checked and (FSelectionLines <> nil) then
-  begin
-    Source := FSelectionLines;
-    SourceStyles := FSelectionStyles;
-    FirstLine := FSelectionFirstLine;
-    LastLine := FSelectionFirstLine + FSelectionLines.Count - 1;
-  end
+  if Options.SelectionOnly and (FSelectionLines <> nil) then
+    NewLayout := MakePrintLayout(FSelectionLines, Options, FSelectionFirstLine,
+      FSelectionStyles)
   else
-  begin
-    Source := FFullLines;
-    SourceStyles := FFullStyles;
-    FirstLine := 0;
-    LastLine := FFullLines.Count - 1;
-  end;
-  NewLayout := MakePrintLayout(Source, Options, FirstLine, LastLine, SourceStyles);
+    NewLayout := MakePrintLayout(FFullLines, Options, 0, FFullStyles);
   FreeAndNil(FLayout);
   FLayout := NewLayout;
   if FCurrent >= FLayout.PageCount then
     FCurrent := FLayout.PageCount - 1;
   if FCurrent < 0 then
     FCurrent := 0;
+  FScroll.ScrollTo(FScroll.ScrollX, 0);
   RenderPage;
   UpdateControls;
 end;
@@ -406,11 +391,8 @@ begin
   if FCurrent < 0 then FCurrent := 0;
   if FCurrent >= FLayout.PageCount then FCurrent := FLayout.PageCount - 1;
   DrawPrintPreviewPage(FLayout, FCurrent, FBitmap, FCurrent + 1,
-    FLayout.PageCount, FTitle);
+    FLayout.PageCount, FDocument);
   FImage.Picture.Bitmap.Assign(FBitmap);
-  FImage.Width := Round(FLayout.PageWidth * FZoom / 100);
-  FImage.Height := Round(FLayout.PageHeight * FZoom / 100);
-  FImage.Top := 16;
   CenterPreview;
 end;
 
@@ -424,11 +406,7 @@ begin
   FBtnNext.Enabled := FCurrent < FLayout.PageCount - 1;
   FBtnZoomOut.Enabled := FZoom > 25;
   FBtnZoomIn.Enabled := FZoom < 200;
-  FBtnPrint.Enabled := (Printer <> nil) and Printer.CanPrint;
-  if not FBtnPrint.Enabled then
-    FBtnPrint.Caption := Tr('No printer')
-  else
-    FBtnPrint.Caption := Tr('Print...');
+  RangeChanged(nil);
 end;
 
 procedure TPrintPreviewForm.DoPrev(Sender: TObject);
@@ -436,6 +414,7 @@ begin
   if FCurrent > 0 then
   begin
     Dec(FCurrent);
+    FScroll.ScrollTo(FScroll.ScrollX, 0);
     RenderPage;
     UpdateControls;
   end;
@@ -446,6 +425,7 @@ begin
   if (FLayout <> nil) and (FCurrent < FLayout.PageCount - 1) then
   begin
     Inc(FCurrent);
+    FScroll.ScrollTo(FScroll.ScrollX, 0);
     RenderPage;
     UpdateControls;
   end;
@@ -453,50 +433,47 @@ end;
 
 procedure TPrintPreviewForm.DoZoomOut(Sender: TObject);
 begin
-  if FZoom > 25 then
-  begin
-    Dec(FZoom, 10);
-    RenderPage;
-    UpdateControls;
-  end;
+  FFitWidth := False;
+  FZoom := Max(25, FZoom - 10);
+  CenterPreview;
+  UpdateControls;
 end;
 
 procedure TPrintPreviewForm.DoZoomIn(Sender: TObject);
 begin
-  if FZoom < 200 then
-  begin
-    Inc(FZoom, 10);
-    RenderPage;
-    UpdateControls;
-  end;
+  FFitWidth := False;
+  FZoom := Min(200, FZoom + 10);
+  CenterPreview;
+  UpdateControls;
 end;
 
 procedure TPrintPreviewForm.DoFitWidth(Sender: TObject);
-var
-  Avail: Integer;
 begin
-  if (FLayout = nil) or (FLayout.PageWidth <= 0) or (FScroll.ClientWidth <= 0) then Exit;
-  Avail := FScroll.ClientWidth - 36;
-  FZoom := Round(Avail * 100 / FLayout.PageWidth);
-  if FZoom < 25 then FZoom := 25;
-  if FZoom > 200 then FZoom := 200;
-  RenderPage;
+  FFitWidth := True;
+  FScroll.ScrollTo(0, FScroll.ScrollY);
+  CenterPreview;
   UpdateControls;
 end;
 
 procedure TPrintPreviewForm.DoScrollResize(Sender: TObject);
 begin
+  if FLayout = nil then Exit;
   CenterPreview;
+  UpdateControls;
 end;
 
 procedure TPrintPreviewForm.CenterPreview;
 var
-  L: Integer;
+  W, H: Integer;
 begin
-  if FImage = nil then Exit;
-  L := (FScroll.ClientWidth - FImage.Width) div 2;
-  if L < 16 then L := 16;
-  FImage.Left := L;
+  if (FLayout = nil) or (FScroll.ClientWidth <= 0) then Exit;
+  if FFitWidth then
+    FZoom := EnsureRange((FScroll.ClientWidth - 32) * 100 div FLayout.PageWidth, 25, 200);
+  W := Round(FLayout.PageWidth * FZoom / 100);
+  H := Round(FLayout.PageHeight * FZoom / 100);
+  FImage.SetBounds(Max(16, (FScroll.ClientWidth - W) div 2) - FScroll.ScrollX,
+    16 - FScroll.ScrollY, W, H);
+  FScroll.UpdateScrollRange;
 end;
 
 procedure TPrintPreviewForm.DoPrint(Sender: TObject);
@@ -518,17 +495,11 @@ begin
 end;
 
 procedure TPrintPreviewForm.DoRestoreDefaults(Sender: TObject);
-var
-  D: TAppSettings;
 begin
-  D := TAppSettings.Create;
-  try
-    LoadOptionsFrom(D);
-    ApplyOptionsToSettings;
-    RebuildLayout;
-  finally
-    D.Free;
-  end;
+  FOptions.RestoreDefaults;
+  FPages.ItemIndex := Ord(ppAll);
+  FCopies.Value := 1;
+  OptionsChanged(Self);
 end;
 
 end.

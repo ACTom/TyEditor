@@ -44,22 +44,81 @@ begin
   Result := False;
 end;
 
+type
+  TMenuObserver = class
+    Command: TMenuCmd;
+    Group: Integer;
+    procedure OnCommand(Sender: TObject);
+    procedure OnGroup(Sender: TObject);
+  end;
+
+procedure TMenuObserver.OnCommand(Sender: TObject);
+begin
+  Command := TMenuCmd(TMenuItem(Sender).Tag);
+end;
+
+procedure TMenuObserver.OnGroup(Sender: TObject);
+begin
+  Group := TMenuItem(Sender).Tag;
+end;
+
+procedure CheckMenuDispatch(AOwner: TComponent; AObserver: TMenuObserver);
+var
+  Cmd: TMenuCmd;
+  Item, Search: TMenuItem;
+  ID: string;
+  I, GroupCount: Integer;
+begin
+  for Cmd := Succ(mcNone) to High(TMenuCmd) do
+  begin
+    { These are added dynamically when the main form loads schemes/tools. }
+    if Cmd in [mcImportScheme, mcExportScheme, mcEditScheme, mcManageTools,
+      mcReloadTools] then Continue;
+    ID := ShortcutCommandID(Cmd);
+    Item := AOwner.FindComponent(ID) as TMenuItem;
+    Check(Assigned(Item) and Assigned(Item.Parent), 'menu entry ' + ID);
+    if Item = nil then Continue;
+    Check((Item is TCommandMenuItem) and (TCommandMenuItem(Item).CommandID = ID),
+      'shortcut ID ' + ID);
+    AObserver.Command := mcNone;
+    Item.Click;
+    Check(AObserver.Command = Cmd, 'dispatch ' + ID);
+  end;
+  Item := AOwner.FindComponent(ShortcutCommandID(mcBookmarkList)) as TMenuItem;
+  if (Item = nil) or (Item.Parent = nil) then Exit;
+  Search := Item.Parent;
+  GroupCount := 0;
+  for I := 0 to Search.Count - 1 do
+  begin
+    Item := Search[I];
+    if (Item is TCommandMenuItem) or (Item.Caption = '-') then Continue;
+    Inc(GroupCount);
+    AObserver.Group := 0;
+    Item.Click;
+    Check(AObserver.Group = GroupCount, 'dispatch bookmark group ' + IntToStr(GroupCount));
+  end;
+  Check(GroupCount = 5, 'all bookmark groups');
+end;
+
 procedure CheckPlatformMenu;
 const
   Primary = {$IFDEF LCLCocoa}scMeta{$ELSE}scCtrl{$ENDIF};
 var
   Owner: TComponent;
   Builder: TMenuBuilder;
+  Observer: TMenuObserver;
   AboutItem: TMenuItem;
   Settings: TAppSettings;
   Manager: TShortcutManager;
 begin
   Owner := TComponent.Create(nil);
-  Builder := TMenuBuilder.Create(Owner, nil, nil);
+  Observer := TMenuObserver.Create;
+  Builder := TMenuBuilder.Create(Owner, @Observer.OnCommand, @Observer.OnGroup);
   Settings := TAppSettings.Create;
   Manager := TShortcutManager.Create(Settings);
   try
     Builder.Build;
+    CheckMenuDispatch(Owner, Observer);
     AboutItem := Owner.FindComponent(ShortcutCommandID(mcAbout)) as TMenuItem;
     Manager.CaptureDefaults(Builder.MainMenu.Items);
     {$IFDEF LCLCocoa}
@@ -100,6 +159,7 @@ begin
     Manager.Free;
     Settings.Free;
     Builder.Free;
+    Observer.Free;
     Owner.Free;
   end;
 end;

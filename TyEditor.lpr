@@ -23,4 +23,15 @@ begin
   if not Application.Terminated then RegisterFileService;
   {$ENDIF}
   Application.Run;
+  {$IFDEF LCLCocoa}
+  { Cocoa queues scrollbar size updates for newly shown forms. At shutdown
+    LCL frees the forms before it runs the last queued callbacks. Process
+    pending updates while the forms are alive, without dispatching input. }
+  Application.DisableIdleHandler;
+  try
+    Application.Idle(False);
+  finally
+    Application.EnableIdleHandler;
+  end;
+  {$ENDIF}
 end.

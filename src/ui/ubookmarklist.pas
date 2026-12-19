@@ -68,6 +68,7 @@ var
 begin
   FList := TTyListBox.Create(Self);
   FList.Parent := Self;
+  FList.ItemsList.OwnsObjects := True;
   FList.SetBounds(16, 48, 588, 300);
   FList.OnDblClick := @DoJump;
 
@@ -83,11 +84,7 @@ begin
 end;
 
 procedure TBookmarkListForm.Clear;
-var
-  i: Integer;
 begin
-  for i := 0 to FList.Items.Count - 1 do
-    if FList.Items.Objects[i] <> nil then FList.Items.Objects[i].Free;
   FList.Items.Clear;
 end;
 

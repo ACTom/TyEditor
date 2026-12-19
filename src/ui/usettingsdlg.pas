@@ -11,7 +11,7 @@ uses
   tyControls.TyLabel, tyControls.Edit, tyControls.CheckBox, tyControls.Button,
   tyControls.ComboBox, tyControls.SpinEdit, tyControls.FontComboBox,
   tyControls.Dialogs.Font, tyControls.Dialogs.SelectPath,
-  usettings, uencoding, utranslation, ucolorscheme, utoolbar, uutils;
+  usettings, uprintsetupdlg, uencoding, utranslation, ucolorscheme, utoolbar, uutils;
 
 type
   TSettingsForm = class(TTyForm)
@@ -28,19 +28,18 @@ type
 
     FLangCombo, FThemeCombo, FEncodingCombo, FEolCombo, FColorSchemeCombo,
     FNumberMode, FToolbarDisplayCombo, FToolbarIconSizeCombo: TTyComboBox;
-    FFontCombo, FPrintFontCombo: TTyFontComboBox;
+    FFontCombo: TTyFontComboBox;
     FBackupDirEdit: TTyEdit;
     FDefaultBackupDir: string;
     FBackupKeep: TTySpinEdit;
     FBtnFont, FBtnBackup, FBtnBackupDefault: TTyButton;
-    FFontSize, FTabSize, FSnapshot, FRecentMax, FPrintFontSize: TTySpinEdit;
-    FMarginLeft, FMarginTop, FMarginRight, FMarginBottom: TTySpinEdit;
+    FFontSize, FTabSize, FSnapshot, FRecentMax: TTySpinEdit;
+    FPrintOptions: TPrintSettingsControls;
     FTabSpaces, FWordWrap, FWhitespace, FNumbers, FCurLine, FIndentGuides, FFolding,
     FRuler, FBookmarkMargin, FMinimap, FMicromap, FShowToolbar,
     FTrimTrailing, FForceFinal, FRestore, FDarkMode, FSingleInstance, FAlwaysOnTop,
     FLigatures, FAutoIndent, FAutoPair, FSmoothScroll,
-    FCaretBlink, FPrintSelectionOnly, FPrintSyntaxHighlighting, FPrintLineNumbers,
-    FPrintWrapLines, FPrintHeader, FPrintFooter: TTyCheckBox;
+    FCaretBlink: TTyCheckBox;
     FOK, FCancel, FDefaults: TTyButton;
 
     procedure BuildUI;
@@ -444,36 +443,9 @@ begin
 end;
 
 procedure TSettingsForm.BuildPrintingPage;
-var
-  P: TTyScrollBox;
 begin
-  P := FPages[4];
-  AddLabel(P, 16, 16, 100, Tr('Font family:'));
-  FPrintFontCombo := TTyFontComboBox.Create(Self);
-  FPrintFontCombo.Parent := P;
-  FPrintFontCombo.SetBounds(130, 12, 240, 30);
-  FPrintFontCombo.FixedPitchOnly := False;
-  FPrintFontCombo.SelectedFont := FSettings.PrintFontName;
-  AddLabel(P, 16, 56, 100, Tr('Font size:'));
-  FPrintFontSize := AddSpin(P, 130, 52, 80, FSettings.PrintFontSize, 6, 48);
-
-  FPrintLineNumbers := AddCheck(P, 16, 100, 300, Tr('Line numbers'), FSettings.PrintLineNumbers);
-  FPrintWrapLines := AddCheck(P, 16, 132, 300, Tr('Wrap long lines'), FSettings.PrintWrapLines);
-  FPrintHeader := AddCheck(P, 16, 164, 300, Tr('Print header'), FSettings.PrintHeader);
-  FPrintFooter := AddCheck(P, 16, 196, 300, Tr('Print footer'), FSettings.PrintFooter);
-  FPrintSelectionOnly := AddCheck(P, 16, 228, 420, Tr('Print selection only'),
-    FSettings.PrintSelectionOnly);
-  FPrintSyntaxHighlighting := AddCheck(P, 16, 260, 420,
-    Tr('Syntax highlighting'), FSettings.PrintSyntaxHighlighting);
-
-  AddLabel(P, 16, 308, 200, Tr('Left margin (mm):'));
-  FMarginLeft := AddSpin(P, 220, 304, 100, FSettings.PrintMarginLeft, 0, 50);
-  AddLabel(P, 16, 344, 200, Tr('Top margin (mm):'));
-  FMarginTop := AddSpin(P, 220, 340, 100, FSettings.PrintMarginTop, 0, 50);
-  AddLabel(P, 16, 380, 200, Tr('Right margin (mm):'));
-  FMarginRight := AddSpin(P, 220, 376, 100, FSettings.PrintMarginRight, 0, 50);
-  AddLabel(P, 16, 416, 200, Tr('Bottom margin (mm):'));
-  FMarginBottom := AddSpin(P, 220, 412, 100, FSettings.PrintMarginBottom, 0, 50);
+  FPrintOptions := TPrintSettingsControls.Create(FPages[4], 16, 12, 602);
+  FPrintOptions.Load(FSettings);
 end;
 
 procedure TSettingsForm.CategoryChanged(Sender: TObject);
@@ -559,18 +531,7 @@ begin
     FBackupKeep.Value := D.BackupKeep;
     FSnapshot.Value := D.AutoSnapshotSec;
 
-    FPrintFontCombo.SelectedFont := D.PrintFontName;
-    FPrintFontSize.Value := D.PrintFontSize;
-    FPrintLineNumbers.Checked := D.PrintLineNumbers;
-    FPrintWrapLines.Checked := D.PrintWrapLines;
-    FPrintHeader.Checked := D.PrintHeader;
-    FPrintFooter.Checked := D.PrintFooter;
-    FPrintSelectionOnly.Checked := D.PrintSelectionOnly;
-    FPrintSyntaxHighlighting.Checked := D.PrintSyntaxHighlighting;
-    FMarginLeft.Value := D.PrintMarginLeft;
-    FMarginTop.Value := D.PrintMarginTop;
-    FMarginRight.Value := D.PrintMarginRight;
-    FMarginBottom.Value := D.PrintMarginBottom;
+    FPrintOptions.Load(D);
   finally
     D.Free;
   end;
@@ -662,18 +623,7 @@ begin
   FSettings.SingleInstance := FSingleInstance.Checked;
   FSettings.BackupKeep := FBackupKeep.Value;
 
-  FSettings.PrintFontName := FPrintFontCombo.SelectedFont;
-  FSettings.PrintFontSize := FPrintFontSize.Value;
-  FSettings.PrintSelectionOnly := FPrintSelectionOnly.Checked;
-  FSettings.PrintSyntaxHighlighting := FPrintSyntaxHighlighting.Checked;
-  FSettings.PrintLineNumbers := FPrintLineNumbers.Checked;
-  FSettings.PrintWrapLines := FPrintWrapLines.Checked;
-  FSettings.PrintHeader := FPrintHeader.Checked;
-  FSettings.PrintFooter := FPrintFooter.Checked;
-  FSettings.PrintMarginLeft := FMarginLeft.Value;
-  FSettings.PrintMarginTop := FMarginTop.Value;
-  FSettings.PrintMarginRight := FMarginRight.Value;
-  FSettings.PrintMarginBottom := FMarginBottom.Value;
+  FPrintOptions.SaveTo(FSettings);
 
   FSettings.Save;
   ModalResult := mrOk;

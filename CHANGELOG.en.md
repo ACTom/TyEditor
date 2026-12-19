@@ -5,6 +5,24 @@ All notable changes to **TyEditor** are documented in this file. The project use
 
 > 中文版见 [CHANGELOG.md](CHANGELOG.md).
 
+## [0.3.1] — 2026-12-20
+
+- Print Preview now groups paper sizes, orientation, margin presets and custom
+  margins. Print all pages, the current page or a range, set the copy count,
+  and navigate with larger page and zoom icons.
+- Headers and footers each have independent left, center and right fields.
+  Expand **Placeholders** to see all 14 codes, including the full file path
+  `%F`, directory `%D` and page number `%p`. Page Setup, Preferences and the
+  preview share these settings.
+- Fixed missing text and extra trailing lines when printing a selection.
+  Long lines respect the margins, and choosing all pages after canceling
+  a range now restores the full document.
+- Fixed a crash on macOS when quitting TyEditor immediately after opening the
+  bookmark list. Join Lines now joins the current and next lines without a
+  selection and supports undoing a multi-line join in one step.
+- Introduced a new orange-red marker icon. The About dialog now includes
+  release notes in English and Chinese, acknowledgments and license details.
+
 ## [0.3.0] — 2026-12-13
 
 - Added a toolbar with Lucide icons. Toggle it from the View menu or right-click

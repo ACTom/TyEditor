@@ -116,8 +116,13 @@ says otherwise.
    changes, sort, deduplicate, trim, join/split and multi-caret.
 2. Toggle comment in Pascal, SQL, PowerShell, LaTeX and YAML; verify the prefix
    matches the lexer.
-3. Add/remove bookmarks, jump next/previous, use the bookmark list and bookmark
-   groups; restart and verify persistence.
+3. Add and remove bookmarks, jump to the next and previous bookmark, and test
+   the five groups. Jump and delete from the bookmark list, close and reopen
+   it, then restart and verify persistence. On macOS, use Find in Files and
+   Go to Line, open the list and immediately quit with the list shown or
+   hidden. For a deterministic stress test, open the list and close the main
+   form in one callback without processing events in between. Check for exit
+   code 0 and no exception during Cocoa teardown.
 4. Record a macro, play it once and N times, save/load JSON, and play a bound
    macro with `Ctrl+F9`.
 5. Go to matching bracket and go to line.
@@ -235,14 +240,29 @@ Lazarus.
    preview's right-hand panel; verify the preview and page count update
    immediately. Change the same values in Preferences > Printing and verify a
    new preview uses them.
-3. Select several lines and print/preview; in the preview enable **Print
-   selection only** and verify the selected text (not the whole document)
-   appears. For direct printing, answer **Yes** to the selection prompt.
-4. Open the system print dialog from **File > Print...** and from the preview's
-   **Print...** button; cancel and verify TyEditor remains usable. If no printer
-   is configured, verify the explanatory message instead of a crash.
-5. Toggle line numbers, wrapping and header/footer and verify the preview updates
-   after reopening it.
+3. Select lines 101 through 180, ending at the start of line 181. Turn on
+   **Selection only** and check the first and last lines, line numbers and
+   highlighting. Compare with direct printing of the selection.
+4. Set A4 landscape, choose **Narrow** and change only the top margin. Check
+   that **Custom** appears and that **Fit Width** follows a window resize.
+5. Fill the left, center and right header fields with `%f`, `TyEditor` and `%d`.
+   Set the corresponding footer fields to `%t`, `%p / %n` and `%%`. Check the
+   alignment on page 2 and try a long file name. Clear the left header only
+   and check that the file name disappears. Clear the entire row to restore
+   the default. Verify the groups and both rows in English and Chinese in
+   Page Setup, Preferences and the preview at its minimum size. Expand
+   **Placeholders**, check that all 14 codes are visible, then collapse the
+   list. Check that the page and zoom icons are centered and that the minus
+   and plus signs share a baseline. Try `%F` opposite a short page number and
+   compare `%D` with the containing folder. For an unsaved tab, verify that
+   `%F` shows the tab title and `%D` is blank.
+6. Choose **Current page**, then **Page range** from 2 to 3 and two copies.
+   Check the native dialog, cancel, then shrink the document using
+   **Selection only**. Ensure the range stays within the new page count.
+7. Reopen the preview and check that the paper and templates persist while
+   the job resets to all pages and one copy. Cancel **File > Print** and
+   verify the editor is usable. Without a printer the preview should still
+   work and direct printing should display an explanatory message.
 
 ### 13. Shortcuts and Preferences
 

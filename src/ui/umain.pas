@@ -295,11 +295,12 @@ type
     procedure ShowPageSetup;
     procedure ShowPrintPreview;
     procedure PrintDocument;
-    procedure PrintLayoutDocument(ALayout: TPrintLayout; const ATitle: string);
-    function BuildPrintLayout(APromptSelection: Boolean; out ATitle: string): TPrintLayout;
-    function CollectPrintText(APromptSelection: Boolean; out ATitle: string;
-      out AFirstLine, ALastLine: Integer; out AStyles: TPrintLineStyles): TStringList;
-    function CollectPrintSources(out ATitle: string; out AFullText,
+    procedure PrintLayoutDocument(ALayout: TPrintLayout; const ADocument: TPrintDocument;
+      const AJob: TPrintJob);
+    function BuildPrintLayout(APromptSelection: Boolean; out ADocument: TPrintDocument): TPrintLayout;
+    function CollectPrintText(APromptSelection: Boolean; out ADocument: TPrintDocument;
+      out AFirstLine: Integer; out AStyles: TPrintLineStyles): TStringList;
+    function CollectPrintSources(out ADocument: TPrintDocument; out AFullText,
       ASelectionText: TStringList; out AFullStyles, ASelectionStyles: TPrintLineStyles;
       out ASelectionFirstLine: Integer): Boolean;
     procedure PrintFromPreview(Sender: TObject);
@@ -3299,33 +3300,31 @@ end;
 procedure TMainForm.JoinLines;
 var
   Ed: TATSynEdit;
-  X1, Y1, X2, Y2, i, N: Integer;
-  Sel: Boolean;
+  FirstLine, LastLine, I, JoinPos: Integer;
+  Shift: TPoint;
 begin
   if ActiveTab = nil then Exit;
   Ed := ActiveTab.Editor;
-  if Ed.Carets.Count = 0 then Exit;
-  Ed.Carets[0].GetRange(X1, Y1, X2, Y2, Sel);
-  if not Sel then
+  if Ed.ModeReadOnly or (Ed.Carets.Count = 0) then Exit;
+  Ed.Carets[0].GetSelLines(FirstLine, LastLine);
+  if FirstLine < 0 then
   begin
-    Y1 := Ed.Carets[0].PosY;
-    Y2 := Y1;
+    FirstLine := Ed.Carets[0].PosY;
+    LastLine := FirstLine + 1;
   end;
-  if Y2 < Y1 then begin i := Y1; Y1 := Y2; Y2 := i; end;
-  N := Y1;
+  if (LastLine <= FirstLine) or (LastLine >= Ed.Strings.Count) then Exit;
+  JoinPos := Ed.Strings.LinesLen[FirstLine];
   Ed.BeginUpdate;
+  Ed.Strings.BeginUndoGroup;
   try
-    while (N < Y2) and (N + 1 < Ed.Strings.Count) do
-    begin
-      Ed.Strings.Lines[N] := Ed.Strings.Lines[N] + Ed.Strings.Lines[N + 1];
-      Ed.Strings.LineDelete(N + 1);
-      Dec(Y2);
-    end;
+    for I := LastLine - 1 downto FirstLine do
+      Ed.Strings.TextDeleteRange(Ed.Strings.LinesLen[I], I, 0, I + 1, Shift);
+    Ed.DoCaretSingle(JoinPos, FirstLine);
   finally
+    Ed.Strings.EndUndoGroup;
     Ed.EndUpdate;
   end;
-  Ed.Modified := True;
-  UpdateStatus;
+  Ed.DoEventChange(FirstLine);
 end;
 
 procedure TMainForm.SplitLine;
@@ -3362,7 +3361,7 @@ var
   Tab: TEditorTab;
 begin
   S := '1';
-  if not TyInputQuery('Go to Line', 'Line number:', S) then Exit;
+  if not TyInputQuery(Tr('Go to Line'), Tr('Line number:'), S) then Exit;
   N := StrToIntDef(S, 1);
   Tab := ActiveTab;
   if Tab <> nil then
@@ -3758,7 +3757,7 @@ var
 begin
   if ActiveTab = nil then Exit;
   S := '2';
-  if not TyInputQuery('Play Macro', 'Repeat count:', S) then Exit;
+  if not TyInputQuery(Tr('Play Macro'), Tr('Repeat count:'), S) then Exit;
   N := StrToIntDef(S, 1);
   FMacro.Play(ActiveTab.Editor, N);
   UpdateStatus;
@@ -4096,7 +4095,7 @@ begin
   end;
 end;
 
-function TMainForm.CollectPrintSources(out ATitle: string; out AFullText,
+function TMainForm.CollectPrintSources(out ADocument: TPrintDocument; out AFullText,
   ASelectionText: TStringList; out AFullStyles, ASelectionStyles: TPrintLineStyles;
   out ASelectionFirstLine: Integer): Boolean;
 var
@@ -4111,7 +4110,7 @@ var
   HasContent: Boolean;
 begin
   Result := False;
-  ATitle := '';
+  ADocument := Default(TPrintDocument);
   AFullText := nil;
   ASelectionText := nil;
   AFullStyles := nil;
@@ -4119,8 +4118,16 @@ begin
   ASelectionFirstLine := 0;
   Tab := ActiveTab;
   if Tab = nil then Exit;
-  ATitle := Tab.BaseTitle;
-  if Trim(ATitle) = '' then ATitle := Tr('Untitled');
+  ADocument.Title := Tab.BaseTitle;
+  if Trim(ADocument.Title) = '' then ADocument.Title := Tr('Untitled');
+  if Tab.FileName <> '' then ADocument.FullPath := ExpandFileName(Tab.FileName);
+  ADocument.Encoding := Tab.Editor.EncodingName;
+  ADocument.LineEnding := Tab.EolText;
+  ADocument.LineCount := Tab.Editor.Strings.Count;
+  if (Tab.Adapter <> nil) and (Tab.Adapter.Lexer <> nil) then
+    ADocument.Language := Tab.Adapter.Lexer.LexerName
+  else
+    ADocument.Language := Tr('Plain text');
 
   AFullText := TStringList.Create;
   AFullText.Text := Tab.Editor.Text;
@@ -4137,6 +4144,11 @@ begin
   if HasSelection and (Y2 >= Tab.Editor.Strings.Count) then
   begin
     Y2 := Tab.Editor.Strings.Count - 1;
+    X2 := Tab.Editor.Strings.LinesLen[Y2];
+  end;
+  if HasSelection and (Y2 > Y1) and (X2 = 0) then
+  begin
+    Dec(Y2);
     X2 := Tab.Editor.Strings.LinesLen[Y2];
   end;
   if HasSelection and (Y2 >= Y1) then
@@ -4179,7 +4191,7 @@ begin
 end;
 
 function TMainForm.CollectPrintText(APromptSelection: Boolean;
-  out ATitle: string; out AFirstLine, ALastLine: Integer;
+  out ADocument: TPrintDocument; out AFirstLine: Integer;
   out AStyles: TPrintLineStyles): TStringList;
 var
   FullText, SelectionText: TStringList;
@@ -4189,10 +4201,9 @@ var
 begin
   Result := nil;
   AFirstLine := 0;
-  ALastLine := 0;
-  ATitle := '';
+  ADocument := Default(TPrintDocument);
   AStyles := nil;
-  if not CollectPrintSources(ATitle, FullText, SelectionText,
+  if not CollectPrintSources(ADocument, FullText, SelectionText,
     FullStyles, SelectionStyles, SelectionFirstLine) then
     Exit;
   try
@@ -4206,7 +4217,6 @@ begin
       SelectionText := nil;
       AStyles := SelectionStyles;
       AFirstLine := SelectionFirstLine;
-      ALastLine := AFirstLine + Result.Count - 1;
     end
     else
     begin
@@ -4214,7 +4224,6 @@ begin
       FullText := nil;
       AStyles := FullStyles;
       AFirstLine := 0;
-      ALastLine := Result.Count - 1;
     end;
   finally
     FullText.Free;
@@ -4224,29 +4233,32 @@ end;
 
 
 function TMainForm.BuildPrintLayout(APromptSelection: Boolean;
-  out ATitle: string): TPrintLayout;
+  out ADocument: TPrintDocument): TPrintLayout;
 var
   Lines: TStringList;
-  FirstLine, LastLine: Integer;
+  FirstLine: Integer;
   Styles: TPrintLineStyles;
   Options: TPrintOptions;
 begin
   Result := nil;
-  Lines := CollectPrintText(APromptSelection, ATitle, FirstLine, LastLine, Styles);
+  Lines := CollectPrintText(APromptSelection, ADocument, FirstLine, Styles);
   if Lines = nil then Exit;
   try
     Options := PrintOptionsFromSettings(FSettings);
-    Result := MakePrintLayout(Lines, Options, FirstLine, LastLine, Styles);
+    Result := MakePrintLayout(Lines, Options, FirstLine, Styles);
   finally
     Lines.Free;
   end;
 end;
 
-procedure TMainForm.PrintLayoutDocument(ALayout: TPrintLayout; const ATitle: string);
+procedure TMainForm.PrintLayoutDocument(ALayout: TPrintLayout; const ADocument: TPrintDocument;
+  const AJob: TPrintJob);
 var
   Dlg: TPrintDialog;
-  I, PW, PH: Integer;
-  ScaleX, ScaleY: Double;
+  I, OffsetX, OffsetY: Integer;
+  ScaleX, ScaleY, Fit: Double;
+  Paper: TPaperRect;
+  Job: TPrintJob;
 begin
   if ALayout = nil then Exit;
   if (Printer = nil) or (not Printer.CanPrint) then
@@ -4256,16 +4268,55 @@ begin
   end;
   Dlg := TPrintDialog.Create(Self);
   try
+    ALayout.PreparePrinter;
+    Dlg.Options := Dlg.Options + [poPageNums];
+    Dlg.MinPage := 1;
+    Dlg.MaxPage := ALayout.PageCount;
+    Dlg.FromPage := AJob.FirstPage;
+    Dlg.ToPage := AJob.LastPage;
+    Dlg.Copies := AJob.Copies;
+    {$IFDEF LCLCocoa}
+    { prAllPages leaves the previous native end page in NSPrintInfo, even
+      after Cancel. Explicitly reset both bounds for every job. }
+    Dlg.PrintRange := prPageNums;
+    {$ELSE}
+    if (AJob.FirstPage > 1) or (AJob.LastPage < ALayout.PageCount) then
+      Dlg.PrintRange := prPageNums;
+    {$ENDIF}
     if not Dlg.Execute then Exit;
-    Printer.Title := ATitle;
+
+    { Cocoa presents the native panel at EndDoc and applies its range to the
+      complete PDF. Other backends return the chosen range immediately. }
+    Job := MakePrintJob(ppAll, ALayout.PageCount);
+    {$IFNDEF LCLCocoa}
+    if Dlg.PrintRange = prPageNums then
+      Job := MakePrintJob(ppRange, ALayout.PageCount, 1, Dlg.FromPage, Dlg.ToPage);
+    Printer.Copies := Max(1, Dlg.Copies);
+    {$ENDIF}
+    Printer.Title := ADocument.Title;
     Printer.BeginDoc;
     try
-      GetPrintPageGeometry(PW, PH, ScaleX, ScaleY);
-      for I := 0 to ALayout.PageCount - 1 do
+      { Keep pagination when the native panel selects a different sheet.
+        The printer canvas starts at the printable area's origin. }
+      Paper := Printer.PaperSize.PaperRect;
+      ScaleX := Max(1, Printer.XDPI) / PrintLogicalDPI;
+      ScaleY := Max(1, Printer.YDPI) / PrintLogicalDPI;
+      Fit := Min(Paper.PhysicalRect.Width / (ALayout.PageWidth * ScaleX),
+        Paper.PhysicalRect.Height / (ALayout.PageHeight * ScaleY));
+      if Fit > 0 then
       begin
-        if I > 0 then Printer.NewPage;
-        ALayout.DrawPage(Printer.Canvas, I, 0, 0, ScaleX, ScaleY,
-          I + 1, ALayout.PageCount, ATitle);
+        ScaleX := ScaleX * Fit;
+        ScaleY := ScaleY * Fit;
+      end;
+      OffsetX := (Paper.PhysicalRect.Width - Round(ALayout.PageWidth * ScaleX)) div 2
+        - Paper.WorkRect.Left;
+      OffsetY := (Paper.PhysicalRect.Height - Round(ALayout.PageHeight * ScaleY)) div 2
+        - Paper.WorkRect.Top;
+      for I := Job.FirstPage to Job.LastPage do
+      begin
+        if I > Job.FirstPage then Printer.NewPage;
+        ALayout.DrawPage(Printer.Canvas, I - 1, OffsetX, OffsetY, ScaleX, ScaleY,
+          I, ALayout.PageCount, ADocument);
       end;
       Printer.EndDoc;
     except
@@ -4283,12 +4334,12 @@ end;
 procedure TMainForm.PrintDocument;
 var
   Layout: TPrintLayout;
-  Title: string;
+  Doc: TPrintDocument;
 begin
-  Layout := BuildPrintLayout(True, Title);
+  Layout := BuildPrintLayout(True, Doc);
   if Layout = nil then Exit;
   try
-    PrintLayoutDocument(Layout, Title);
+    PrintLayoutDocument(Layout, Doc, MakePrintJob(ppAll, Layout.PageCount));
   finally
     Layout.Free;
   end;
@@ -4301,7 +4352,7 @@ begin
   if Sender is TPrintPreviewForm then
   begin
     P := TPrintPreviewForm(Sender);
-    PrintLayoutDocument(P.Layout, P.PreviewTitle);
+    PrintLayoutDocument(P.Layout, P.Document, P.PrintJob);
   end;
 end;
 
@@ -4309,16 +4360,16 @@ procedure TMainForm.ShowPrintPreview;
 var
   FullText, SelectionText: TStringList;
   FullStyles, SelectionStyles: TPrintLineStyles;
-  Title: string;
+  Doc: TPrintDocument;
   SelectionFirstLine: Integer;
   Dlg: TPrintPreviewForm;
 begin
-  if not CollectPrintSources(Title, FullText, SelectionText,
+  if not CollectPrintSources(Doc, FullText, SelectionText,
     FullStyles, SelectionStyles, SelectionFirstLine) then
     Exit;
   try
     Dlg := TPrintPreviewForm.Create(Self, FullText, SelectionText,
-      FullStyles, SelectionStyles, SelectionFirstLine, FSettings, Title,
+      FullStyles, SelectionStyles, SelectionFirstLine, FSettings, Doc,
       @PrintFromPreview);
     try
       Dlg.ShowModal;

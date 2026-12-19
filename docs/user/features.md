@@ -138,17 +138,54 @@ See [External tools](tools.md) for the full option list and examples.
 
 ## Printing
 
-**File > Print Preview** opens a dialog with the page on the left and live
-options on the right: print font and size, syntax highlighting, line numbers,
-wrapping, header and footer, selection-only mode, and margins. Changes rebuild
-the preview immediately. Use **File > Print...** to send the same layout to a printer, or
-**File > Page Setup...** for a compact margins/options dialog. If text is
-selected, direct printing asks whether to print only the selection; in the
-preview the **Print selection only** option is enabled whenever a selection
-exists.
+**File > Print Preview** shows the page alongside its settings. Choose **All
+pages**, **Current page** or **Page range** and set the number of copies. Page
+numbers start at 1 and refer to the current preview. For example, if you turn
+on **Selection only**, page 1 starts with the selected text. The printed line
+numbers still refer to the original document. The page range and copy count
+reset each time you open the preview.
 
-Page options are also available under **Settings > Preferences... > Printing**
-and are stored in `settings.json`.
+Choose the printer default or A3, A4, A5, ISO B5, Letter or Legal paper in
+portrait or landscape. **Fit Width** follows changes in window width and paper
+orientation until you zoom manually. **Normal**, **Narrow** and **Wide**
+margins set all four sides to 15, 10 and 25 mm respectively. Change any side
+to customize it.
+
+Use **Header and footer** to place text on the left, in the center or on
+the right of each row. For example, put `%f` on the left of the header,
+`%d` on the right and `%p / %n` in the center of the footer. Each field
+accepts text and the codes below. Expand **Placeholders** under the fields
+to see the list. The codes are case-sensitive. Use `%F` for the complete
+file path or `%D` for just the containing directory. A long path has the
+most room when it is the only field in a row.
+
+If all three fields in an enabled row are blank, the header displays the
+file name on the left and the footer displays the page count in the center.
+Uncheck a row to hide it without losing your custom text.
+
+| Field | Printed value |
+| --- | --- |
+| `%f` | File name including the extension, or the unsaved tab title |
+| `%F` | Full file path including the file name, or the unsaved tab title |
+| `%D` | Containing directory, blank for unsaved documents |
+| `%b` | Name without the last extension |
+| `%e` | Extension without the dot |
+| `%c` | Text encoding |
+| `%l` | Syntax language |
+| `%r` | Line ending |
+| `%L` | Line count of the entire document, even when printing a selection |
+| `%p` | Page number |
+| `%n` | Total pages |
+| `%d` | Date |
+| `%t` | Time |
+| `%%` | Literal percent sign |
+
+**File > Page Setup** and **Preferences > Printing** share the preview's
+paper, font, wrapping, syntax highlighting, line number, margin and header
+and footer settings. TyEditor saves them in `settings.json`. **File > Print**
+uses the same layout and asks about selected text when appropriate. Check the
+paper in the system print dialog if the printer does not support the preview
+size. TyEditor fits the layout to the available sheet.
 
 ## Settings
 
@@ -164,8 +201,8 @@ scrollable category list:
 - **Files** — default encoding and line endings, trim trailing spaces on save,
   ensure final newline, backup folder, retain count and automatic session-save
   interval.
-- **Printing** — font family and size, line numbers, wrapping, header/footer,
-  selection-only mode and page margins.
+- **Printing** — paper size and orientation, margins, font, line numbers, wrapping,
+  syntax highlighting, selection-only mode and custom headers and footers.
 
 The backup folder shows the effective default (the configuration directory's
 `backups/` folder) instead of an empty field. Choose **Default** to restore it.

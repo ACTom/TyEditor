@@ -8,6 +8,9 @@ uses
   Classes, SysUtils, fpjson, jsonparser, uutils;
 
 type
+  TPrintZone = (pzLeft, pzCenter, pzRight);
+  TPrintTemplates = array[TPrintZone] of string;
+
   TAppSettings = class
   private
     FRecent: TStringList;
@@ -69,6 +72,9 @@ type
     PrintWrapLines: Boolean;
     PrintHeader: Boolean;
     PrintFooter: Boolean;
+    PrintPaperSize: string;
+    PrintLandscape: Boolean;
+    PrintHeaderText, PrintFooterText: TPrintTemplates;
     PrintMarginLeft: Integer;
     PrintMarginTop: Integer;
     PrintMarginRight: Integer;
@@ -105,6 +111,9 @@ type
   end;
 
 implementation
+
+const
+  PrintZoneNames: array[TPrintZone] of string = ('left', 'center', 'right');
 
 constructor TAppSettings.Create;
 begin
@@ -171,6 +180,8 @@ begin
   PrintWrapLines := True;
   PrintHeader := False;
   PrintFooter := True;
+  PrintPaperSize := '';
+  PrintLandscape := False;
   PrintMarginLeft := 15;
   PrintMarginTop := 15;
   PrintMarginRight := 15;
@@ -208,6 +219,7 @@ end;
 
 procedure TAppSettings.LoadFromFile(const AFileName: string);
 var
+  Zone: TPrintZone;
   Data: TJSONData;
   Obj: TJSONObject;
   Arr: TJSONArray;
@@ -331,6 +343,20 @@ begin
       PrintWrapLines := JsonBool(Obj, 'print_wrap_lines', PrintWrapLines);
       PrintHeader := JsonBool(Obj, 'print_header', PrintHeader);
       PrintFooter := JsonBool(Obj, 'print_footer', PrintFooter);
+      PrintPaperSize := JsonStr(Obj, 'print_paper_size', PrintPaperSize);
+      PrintLandscape := JsonBool(Obj, 'print_landscape', PrintLandscape);
+      { Single-field templates in older settings used these alignments. }
+      PrintHeaderText := Default(TPrintTemplates);
+      PrintFooterText := Default(TPrintTemplates);
+      PrintHeaderText[pzLeft] := JsonStr(Obj, 'print_header_text', '');
+      PrintFooterText[pzCenter] := JsonStr(Obj, 'print_footer_text', '');
+      for Zone := Low(TPrintZone) to High(TPrintZone) do
+      begin
+        PrintHeaderText[Zone] := JsonStr(Obj, 'print_header_' + PrintZoneNames[Zone],
+          PrintHeaderText[Zone]);
+        PrintFooterText[Zone] := JsonStr(Obj, 'print_footer_' + PrintZoneNames[Zone],
+          PrintFooterText[Zone]);
+      end;
       PrintMarginLeft := JsonInt(Obj, 'print_margin_left', PrintMarginLeft);
       PrintMarginTop := JsonInt(Obj, 'print_margin_top', PrintMarginTop);
       PrintMarginRight := JsonInt(Obj, 'print_margin_right', PrintMarginRight);
@@ -373,6 +399,7 @@ end;
 
 procedure TAppSettings.SaveToFile(const AFileName: string);
 var
+  Zone: TPrintZone;
   Obj, Obj2: TJSONObject;
   Arr: TJSONArray;
   i: Integer;
@@ -449,6 +476,13 @@ begin
     Obj.Add('print_wrap_lines', PrintWrapLines);
     Obj.Add('print_header', PrintHeader);
     Obj.Add('print_footer', PrintFooter);
+    Obj.Add('print_paper_size', PrintPaperSize);
+    Obj.Add('print_landscape', PrintLandscape);
+    for Zone := Low(TPrintZone) to High(TPrintZone) do
+    begin
+      Obj.Add('print_header_' + PrintZoneNames[Zone], PrintHeaderText[Zone]);
+      Obj.Add('print_footer_' + PrintZoneNames[Zone], PrintFooterText[Zone]);
+    end;
     Obj.Add('print_margin_left', PrintMarginLeft);
     Obj.Add('print_margin_top', PrintMarginTop);
     Obj.Add('print_margin_right', PrintMarginRight);
